@@ -3,24 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hướng dẫn VideoChannel Studio 1.5.0</title>
+<title>Hướng dẫn VideoChannel Studio 1.6.0</title>
 <style>
 body{font:16px/1.7 'Segoe UI',Arial,sans-serif;max-width:960px;margin:40px auto;padding:0 24px;color:#203148;background:#fff}h1{font-size:32px;line-height:1.25}h2{margin-top:36px;line-height:1.35}h3{margin-top:24px}table{border-collapse:collapse;width:100%;margin:18px 0}th,td{border:1px solid #ced8e2;padding:12px;text-align:left;vertical-align:top}th{background:#edf2f7}code{background:#edf2f7;padding:2px 5px;overflow-wrap:anywhere}a{color:#205a91}li{margin:8px 0}.intro,.note{padding:16px 20px;background:#edf3f8;border-left:4px solid #215d87}.muted{color:#50657a}nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin:24px 0}strong,b{font-weight:600}@media(max-width:600px){body{margin:24px auto;padding:0 16px}h1{font-size:27px}th,td{padding:8px}table{font-size:14px}}@media print{body{max-width:none;margin:0}nav{display:none}h2,h3{break-after:avoid}tr{break-inside:avoid}}
 </style>
 </head>
 <body>
-<h1>VideoChannel Studio 1.5.0</h1>
-<p class="intro">Chọn một hoặc nhiều video, bấm <b>Tự động dựng</b>, xem và nghe từng bản rồi xuất hàng loạt. Có thể dùng <b>Chỉnh sửa video</b> để chỉnh thủ công ba thẻ Hình ảnh, Âm thanh và Xuất. Video nguồn được giữ nguyên; mọi xử lý diễn ra trên máy.</p>
-<nav aria-label="Mục lục"><a href="#open">Mở ứng dụng</a><a href="#auto">Tự động và hàng loạt</a><a href="#edit">Chỉnh sửa thủ công</a><a href="#voice">Giọng AI</a><a href="#mix">Nhạc và hiệu ứng</a><a href="#tools">Công cụ khác</a><a href="#results">Đọc kết quả</a><a href="#errors">Xử lý lỗi</a></nav>
+<h1>VideoChannel Studio 1.6.0</h1>
+<p class="intro">Chọn một hoặc nhiều video, bấm <b>Tự động dựng</b>, xem và nghe từng bản rồi xuất hàng loạt. Có thể dùng <b>Chỉnh sửa video</b> để chỉnh thủ công ba thẻ Hình ảnh, Âm thanh và Xuất. Video nguồn được giữ nguyên. Nhận lời/dựng chạy trên máy; thị trường Philippines gửi văn bản tới Google để dịch và tạo giọng.</p>
+<nav aria-label="Mục lục"><a href="#open">Mở ứng dụng</a><a href="#philippines">Âm thanh Philippines</a><a href="#auto">Tự động và hàng loạt</a><a href="#edit">Chỉnh sửa thủ công</a><a href="#voice">Giọng AI</a><a href="#mix">Nhạc và hiệu ứng</a><a href="#tools">Công cụ khác</a><a href="#results">Đọc kết quả</a><a href="#errors">Xử lý lỗi</a></nav>
 
 <h2 id="open">Mở bản portable</h2>
-<p>Giải nén toàn bộ <code>VideoChannelStudio-1.5.0-Windows-Portable.zip</code>, mở <code>VideoChannelStudio/VideoChannelStudio.exe</code>. Giữ nguyên cả thư mục <code>_internal</code> và <code>speech_runtime</code> cạnh EXE. Máy không cần cài Python hoặc FFmpeg. Trong thư mục dự án, bản 1.5 nằm tại <code>release/1.5.0/VideoChannelStudio</code>.</p>
+<p>Giải nén toàn bộ <code>VideoChannelStudio-1.6.0-Windows-Portable.zip</code>, mở <code>VideoChannelStudio/VideoChannelStudio.exe</code>. Giữ nguyên cả thư mục <code>_internal</code> và <code>speech_runtime</code> cạnh EXE. Máy không cần cài Python hoặc FFmpeg. Trong thư mục dự án, bản 1.6 nằm tại <code>release/1.6.0/VideoChannelStudio</code>.</p>
 <p>Giao diện có icon vẽ riêng cho điều hướng, chỉnh sửa, âm thanh và xuất, luôn đi cùng nhãn tiếng Việt. Có thể đổi kích thước cửa sổ; các vùng thiết lập dài có thanh cuộn.</p>
+
+<h2 id="philippines">Philippines: bản dịch và giọng Google Filipino</h2>
+<p>Mặc định lượt dựng mới là <b>Philippines - Google Filipino</b>. Google nhận văn bản cần dịch/đọc; video và âm thanh nguồn vẫn được xử lý trên máy. Cần Internet. Chọn <b>Việt Nam - giọng Việt offline</b> nếu muốn giữ quy trình tiếng Việt; các bản cũ không bị đổi thị trường.</p>
+<ol><li>Chọn <b>Ngôn ngữ nguồn</b>: tự nhận, tiếng Việt, Filipino/Tagalog hoặc tiếng Anh. Philippines luôn dùng bản đích Filipino/Tagalog.</li><li>Chọn <b>Đọc đủ lời, nối dài khung cuối nếu cần</b> để cho phép giữ thêm khung cuối trong giới hạn; không đảo hay lặp cảnh. Chọn <b>Giữ nguyên độ dài video</b> nếu không muốn thay thời lượng. Nếu lời không ghép vừa tự nhiên, app báo rõ.</li><li>Sau khi dựng, mở <b>Xem bản chép nguồn để đối chiếu bản dịch</b>. Sửa ô <b>Bản dịch Filipino / Tagalog</b> rồi tạo lại preview. Thao tác này đọc phần Filipino đã sửa, không tự dịch lại nó.</li><li>Nghe, xem và đối chiếu nguồn; đánh dấu <b>Đã đối chiếu bản dịch, lời đọc và nội dung</b> cho từng bản. Bản Philippines giữ tiếng nguồn khi có lỗi vẫn cần kiểm tra và không được gọi là đã có giọng Filipino.</li></ol>
+<p>Trong luồng thủ công, chọn Google Filipino, chép/sửa nguồn, bấm <b>Dịch nguồn sang Filipino</b>, sửa bản dịch rồi tạo giọng. Google Translate TTS dùng giọng tiêu chuẩn; không phải dịch vụ Google Cloud có tài khoản/API key và không sao chép giọng gốc.</p>
+<p class="note">Tên sản phẩm, giá, tiền tệ, con số, từ phủ định và tên riêng phải được đối chiếu. Dịch máy có thể sai. Khi dịch vụ online lỗi, kiểm tra thông báo và thử lại; không dùng lời nguồn tiếng Việt làm kịch bản Filipino. Tệp nguồn giữ nguyên.</p>
 
 <h2 id="auto">Một nút tự động dựng, xem trước rồi xuất hàng loạt</h2>
 <ol>
 <li>Trong <b>Thư viện</b>, chọn <b>Chính xác hơn</b> (mặc định), bật <b>Tự cân âm / lọc nhiễu</b> và chọn ngôn ngữ. <b>Nhanh</b> dùng mô hình nhỏ hơn khi ưu tiên thời gian. Sau đó chọn một hoặc nhiều video bằng Ctrl/Shift hoặc Ctrl+A. Bấm <b>Tự động dựng</b> một lần. Mỗi video có tác vụ, lời đọc và bản xem trước riêng.</li>
-<li>App chọn bố cục giữ đủ hình trên nền mờ, nhận lời, thử tạo giọng AI tiếng Việt và trộn nền âm thanh nhẹ do app tạo tại máy. Hình chính giữ thứ tự cảnh, kích thước và FPS; không tự đảo cảnh, lật hình hoặc cắt mất nội dung.</li>
+<li>App chọn bố cục giữ đủ hình trên nền mờ, nhận lời, dịch/tạo giọng theo thị trường đã chọn và trộn nền âm thanh nhẹ do app tạo tại máy. Hình chính giữ thứ tự cảnh, kích thước và FPS; lựa chọn nối khung cuối có thể tăng thời lượng; không tự đảo cảnh, lật hình hoặc cắt mất nội dung.</li>
 <li>Mở trang <b>Dựng tự động</b>, chọn từng dòng và bấm <b>Phát</b>. Dùng <b>Xem nguồn</b> và <b>Xem bản dựng</b> để đối chiếu hình và tiếng. Có thể quay lại trang này sau khi mở lại app.</li>
 <li>Đọc văn bản của đúng video, nghe giọng và kiểm tra tên, con số, đơn vị và từ phủ định. Nếu cần, sửa văn bản rồi bấm <b>Tạo lại bản xem trước</b>. Không xuất bản cũ khi ô lời đọc đang có thay đổi chưa dựng lại.</li>
 <li>Với mỗi bản dùng giọng AI, đánh dấu <b>Đã kiểm tra lời đọc và nội dung</b> sau khi kiểm tra. Dấu này chỉ áp dụng cho phiên bản xem trước hiện tại; thay lời hoặc dựng lại yêu cầu kiểm tra lại.</li>
@@ -57,11 +63,11 @@ body{font:16px/1.7 'Segoe UI',Arial,sans-serif;max-width:960px;margin:40px auto;
 <p>Bấm <b>Chỉnh sửa và xuất</b> và theo dõi <b>Hàng đợi</b>. Có thể hủy tác vụ đang chờ hoặc chạy. Khi hoàn tất, mở bản xuất và báo cáo trong <b>Lịch sử &amp; kênh</b>. Kiểm tra lại chữ, màu, cảnh và âm lượng trước khi dùng video.</p>
 <p class="note">Thay bố cục, thêm chữ hoặc trộn âm thanh cần mã hóa lại. Chất lượng cao và giữ kích thước/FPS giúp ưu tiên chi tiết, nhưng không bảo đảm bản xuất giống nguồn từng pixel hoặc không mất chất lượng. App không tự đảo thứ tự cảnh trong luồng chỉnh sửa này.</p>
 
-<h2 id="voice">Chép lời và thay bằng giọng AI offline</h2>
+<h2 id="voice">Chép lời, dịch và thay giọng AI</h2>
 <ol>
 <li>Trong thẻ <b>Âm thanh</b>, bấm <b>Chép lời từ video</b>. App xếp một tác vụ nhận lời trên CPU, giữ hộp chỉnh sửa mở và đưa bản nháp vào ô văn bản khi xong.</li>
 <li><b>Đọc và sửa lại toàn bộ nội dung.</b> Kiểm tra tên sản phẩm, số tiền, đơn vị, tên riêng và từ phủ định. Có thể nhập hoặc dán kịch bản của bạn thay cho bản nhận lời. Nhạc nền, tiếng nhỏ và tạp âm có thể khiến nhận sai, thiếu hoặc thêm từ; không coi bản nháp là lời đã được duyệt.</li>
-<li>Chọn <b>Tiếng Việt - VAIS1000 (offline)</b>, bấm <b>Tạo giọng AI</b>. Văn bản hiện có trong ô là kịch bản dùng để tổng hợp.</li>
+<li>Với thị trường Việt Nam, chọn <b>Tiếng Việt - VAIS1000 (offline)</b>. Với Philippines, chọn <b>Google Filipino / Tagalog (online)</b>, sửa phần nguồn rồi bấm <b>Dịch nguồn sang Filipino</b>. Đọc và sửa bản dịch trước khi bấm <b>Tạo giọng AI</b>. Văn bản hiện có trong ô đích là kịch bản được đọc.</li>
 <li>Bấm <b>Nghe thử</b> để mở WAV bằng trình phát trên máy. Sửa kịch bản rồi tạo lại nếu phát âm hoặc cách ngắt câu chưa phù hợp.</li>
 <li>Bật <b>Dùng giọng đọc này thay tiếng gốc</b>. Có thể chọn tệp giọng đã có qua <b>Chọn...</b>. Chọn giữ nhịp đọc hoặc điều chỉnh vừa thời lượng video, rồi kiểm tra bản xuất.</li>
 </ol>

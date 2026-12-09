@@ -11,7 +11,7 @@ import engine
 from ui import MainWindow
 
 ROOT = Path(__file__).resolve().parent
-OUT = ROOT / 'tests_output' / 'v1_5_ui'
+OUT = ROOT / 'tests_output' / 'v1_6_ui'
 OUT.mkdir(parents=True, exist_ok=True)
 SOURCE = OUT / 'synthetic_source.mp4'
 PREVIEW = OUT / 'synthetic_preview.mp4'
@@ -42,7 +42,7 @@ class Fake(QObject):
         self.calls = []
 
     def get_state(self):
-        return {'version': '1.5.0', 'library': [
+        return {'version': '1.6.0', 'library': [
             {'id': str(i), 'path': str(SOURCE), 'name': f'Video tổng hợp kiểm thử {i}.mp4',
              'duration': 2, 'width': 180, 'height': 320, 'fps': 12, 'size': SOURCE.stat().st_size,
              'video_codec': 'h264', 'audio_codec': 'aac'} for i in (1, 2)],
@@ -102,6 +102,14 @@ def choose(row):
 
 
 w.library_table.selectAll()
+assert w.library_market.currentData() == w.auto_market.currentData() == 'ph'
+assert w.library_language.currentData() == w.auto_language.currentData() == 'auto'
+w.library_market.setCurrentIndex(w.library_market.findData('vn'))
+assert w.auto_market.currentData() == 'vn' and w.auto_language.currentData() == 'vi'
+assert w.auto_duration_policy.currentData() == w.library_duration_policy.currentData() == 'keep'
+w.auto_market.setCurrentIndex(w.auto_market.findData('ph'))
+assert w.library_market.currentData() == 'ph' and w.library_language.currentData() == 'auto'
+assert w.auto_duration_policy.currentData() == w.library_duration_policy.currentData() == 'extend'
 assert w.library_asr_profile.currentData() == w.auto_asr_profile.currentData() == 'accurate'
 assert w.library_preprocess.isChecked() and w.auto_preprocess.isChecked()
 w.library_asr_profile.setCurrentIndex(w.library_asr_profile.findData('fast'))
@@ -112,7 +120,7 @@ w.auto_preprocess.setChecked(False)
 assert not w.library_preprocess.isChecked()
 w.library_preprocess.setChecked(True)
 w.auto_prepare_button.click()
-assert c.calls[-1] == ('prepare', ['1', '2'], {'asr_profile': 'accurate', 'preprocess': True, 'language': 'vi'})
+assert c.calls[-1] == ('prepare', ['1', '2'], {'asr_profile': 'accurate', 'preprocess': True, 'language': 'auto', 'market': 'ph', 'duration_policy': 'extend'})
 assert w.nav.currentRow() == 6
 assert not w.auto_export_button.isEnabled()
 drafts = [
@@ -240,7 +248,7 @@ w.auto_transcript.setPlainText('Lời đang sửa, chưa dựng lại.')
 assert not w.auto_reprocess_button.isEnabled()
 w.auto_transcript.setPlainText(drafts[0]['transcript'])
 w.auto_reprocess_button.click()
-assert c.calls[-1] == ('reprocess', ['draft-1'], {'asr_profile': 'accurate', 'preprocess': True, 'language': 'vi'})
+assert c.calls[-1] == ('reprocess', ['draft-1'], {'asr_profile': 'accurate', 'preprocess': True, 'language': 'auto', 'market': 'ph', 'duration_policy': 'extend'})
 old = list(drafts)
 drafts.extend([
     {'id': 'draft-error', 'name': 'Lỗi nguồn kiểm thử', 'source': str(SOURCE), 'status': 'failed', 'transcript': '', 'warnings': ['Synthetic error']},
@@ -263,7 +271,7 @@ w.auto_retry_button.click()
 assert c.calls[-1] == ('retry', [f'error-{i}' for i in range(100)])
 assert '5 bản lỗi chưa xếp' in w.notice.text()
 w.auto_reprocess_button.click()
-assert c.calls[-1] == ('reprocess', [f'error-{i}' for i in range(100)], {'asr_profile': 'accurate', 'preprocess': True, 'language': 'vi'})
+assert c.calls[-1] == ('reprocess', [f'error-{i}' for i in range(100)], {'asr_profile': 'accurate', 'preprocess': True, 'language': 'auto', 'market': 'ph', 'duration_policy': 'extend'})
 assert '5 bản chưa xếp' in w.notice.text()
 many_ready = [{'id': f'ready-{i}', 'name': f'Bản sẵn sàng {i}', 'source': str(SOURCE), 'preview_path': str(PREVIEW), 'status': 'ready', 'warnings': [], 'transcript': '',
     'narration_mode': 'ai' if i >= 100 else 'original', 'content_review_required': i >= 100, 'revision': 1} for i in range(105)]
@@ -296,6 +304,40 @@ w.resize(1280, 840);pump();w.grab().save(str(OUT / 'production_desktop.png'))
 w.resize(1050, 700);pump();w.grab().save(str(OUT / 'production_minimum.png'))
 w.auto_settings_button.menu().popup(w.auto_settings_button.mapToGlobal(w.auto_settings_button.rect().bottomLeft()))
 pump();w.auto_settings_button.menu().grab().save(str(OUT / 'recognition_settings_minimum.png'));w.auto_settings_button.menu().hide()
+ph = {**drafts[0], 'id': 'philippines', 'market': 'ph', 'source_transcript': 'Điện thoại mẫu có màn hình lớn. Giá mẫu 123.',
+      'transcript': 'Malaki ang screen ng halimbawang telepono. Halimbawang presyo: 123.',
+      'target_language': 'tl', 'source_language': 'vi', 'tts_provider': 'google_translate_tts',
+      'translation_provider': 'google_translate', 'translation_review_required': True}
+fallback = {**drafts[2], 'id': 'ph-fallback', 'market': 'ph', 'source_transcript': 'Lời nguồn chưa rõ.',
+            'target_language': 'tl', 'translation_review_required': True}
+c.drafts_changed.emit([ph, fallback, drafts[1]])
+choose(0)
+assert w.auto_script_title.text() == 'Bản dịch Filipino / Tagalog'
+assert w.auto_source_transcript.isReadOnly() and w.auto_source_transcript.toPlainText() == ph['source_transcript']
+assert w.auto_transcript.toPlainText() == ph['transcript']
+assert 'bản dịch' in w.auto_review.text() and not w.auto_export_button.isEnabled()
+w.auto_source_toggle.setChecked(True)
+assert w.auto_source_transcript.isVisible()
+w.auto_transcript.appendPlainText('Sinuri ko ang pangalang produkto.')
+w.auto_regenerate_button.click()
+assert c.calls[-1] == ('regenerate', ph['id'], w.auto_transcript.toPlainText().strip())
+assert w.auto_source_transcript.toPlainText() == ph['source_transcript']
+choose(1)
+assert 'Chưa có giọng Filipino' in w.auto_warning.text() and not w.auto_export_button.isEnabled()
+w.auto_review.setChecked(True)
+assert w.auto_export_button.isEnabled()
+fallback = {**fallback, 'source_transcript': 'Nguồn đã cập nhật, cần đối chiếu lại.'}
+c.drafts_changed.emit([ph, fallback, drafts[1]])
+choose(1)
+assert not w.auto_review.isChecked() and not w.auto_export_button.isEnabled()
+choose(2)
+assert w.auto_script_title.text() == 'Lời đọc của video' and not w.auto_source_toggle.isVisible()
+choose(0)
+w.auto_source_toggle.setChecked(False)
+w.auto_play_button.click();pump(.3);w.auto_player.pause()
+w.resize(1280,840);pump();w.grab().save(str(OUT/'philippines_desktop.png'))
+w.resize(1050,700);pump();w.grab().save(str(OUT/'philippines_minimum.png'))
+w.auto_source_toggle.setChecked(True);pump();w.grab().save(str(OUT/'philippines_source_expanded.png'))
 with tempfile.TemporaryDirectory(prefix='vcs-auto-ui-history-') as temp:
     exported = Path(temp) / 'auto_export.mp4'
     exported.write_bytes(b'UI history fixture, not playable media')
@@ -311,6 +353,8 @@ result = {'pass': True, 'fixture': 'Synthetic labelled video and controller; no 
     'all_ready_skips_exported': True, 'external_preview_path': True, 'discard_records_action': True,
     'recognition_profiles_and_preprocess_options': True, 'processed_reference_audio': True,
     'filtered_bulk_scope': True, 'bulk_retry_cancel_reprocess': True, 'review_navigation': True,
+    'philippines_default_and_source_language': True, 'filipino_source_translation_pair': True,
+    'filipino_target_edit_regeneration': True, 'ph_fallback_requires_review': True, 'old_vietnamese_rows_preserved': True,
     'minimum_size': '1050x700'}
 (OUT / 'ui_verification.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
 print(json.dumps(result, ensure_ascii=True))

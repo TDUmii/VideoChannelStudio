@@ -631,6 +631,11 @@ def render_video(segments, output_dir, recipe=None, progress=None, cancel=None):
             raise ValueError('Mỗi đoạn cần dài ít nhất 0,04 giây và kết thúc sau bắt đầu.')
         parsed.append({'path': source, 'probe': data, 'start': start, 'end': end, 'sha256': _sha(source, cancel)})
     total = sum((segment['end']-segment['start'])/speed for segment in parsed)
+    source_duration = total
+    if isinstance(recipe.get('extend_last_frame', 0), bool):
+        raise ValueError('Thời gian nối khung cuối phải là số giây, không phải bật/tắt.')
+    extension = _number(recipe.get('extend_last_frame', 0), 'Nối khung cuối', 0, 30)
+    total += extension
     if total > 1800:
         raise ValueError('Bản dựng giới hạn 30 phút.')
     first = _video(parsed[0]['probe'])
@@ -793,17 +798,22 @@ def render_video(segments, output_dir, recipe=None, progress=None, cancel=None):
         filters.append('[v0]null[basev]')
         if original_audio:
             filters.append('[a0]anull[basea]')
+    base_video = '[basev]'
+    if extension:
+        filters.append(f'[basev]tpad=stop_mode=clone:stop_duration={extension:.9f}[extendedv]')
+        base_video = '[extendedv]'
     if overlay:
-        filters.append('[basev]' + ','.join(overlay) + '[outv]')
+        filters.append(base_video + ','.join(overlay) + '[outv]')
     else:
-        filters.append('[basev]null[outv]')
+        filters.append(base_video + 'null[outv]')
     if not mute:
         tracks = []
         if replacement_index is not None:
             filters.append(f'[{replacement_index}:a:0]asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=stereo,volume={volume*source_gain},apad,atrim=duration={total:.9f}[mixbase]')
             tracks.append('[mixbase]')
         elif original_audio:
-            filters.append(f'[basea]volume={volume*source_gain}[mixbase]')
+            padding = f',apad,atrim=duration={total:.9f}' if extension else ''
+            filters.append(f'[basea]volume={volume*source_gain}{padding}[mixbase]')
             tracks.append('[mixbase]')
         if voice_index is not None:
             filters.append(f'[{voice_index}:a:0]asetpts=PTS-STARTPTS,atempo={voice_tempo:.9f},aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume={voice_gain},apad,atrim=duration={total:.9f}[mixvoice]')
@@ -870,7 +880,8 @@ def render_video(segments, output_dir, recipe=None, progress=None, cancel=None):
         _cancel(cancel)
         output_probe['format']['filename'] = str(target)
         metrics = {'recipe': recipe, 'segments': [{'path': str(s['path']), 'start': s['start'], 'end': s['end'], 'source_sha256': s['sha256']} for s in parsed],
-                   'expected_duration': total, 'output_probe': output_probe, 'output_sha256': _sha(temp, cancel), 'decoded_sha256': hashes,
+                   'expected_duration': total, 'source_duration': source_duration, 'extended_last_frame_seconds': extension,
+                   'output_probe': output_probe, 'output_sha256': _sha(temp, cancel), 'decoded_sha256': hashes,
                    'command': [str(x) for x in command], 'source_unchanged': True,
                    'layout': layout, 'caption': caption, 'sei_strip_requested': strip_requested,
                    'audio_processing': {'source_audio_gain': source_gain, 'legacy_volume': volume, 'voice_path': str(voice) if voice else '',

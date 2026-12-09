@@ -1,9 +1,11 @@
-BỘ NHẬN LỜI VÀ GIỌNG AI OFFLINE - VIDEOCHANNEL STUDIO 1.5
+BỘ NHẬN LỜI VÀ GIỌNG AI OFFLINE - VIDEOCHANNEL STUDIO 1.6
 
 Giữ nguyên thư mục speech_runtime cạnh VideoChannelStudio.exe.
 Cần cả piper/PiperVoice.exe, piper/_internal, models, voices và licenses.
 Không cần cài Python, ONNX Runtime hay tải mô hình khi sử dụng bản đóng gói.
-Ứng dụng dùng CPU, không gửi video, âm thanh hay kịch bản lên máy chủ.
+Thành phần offline dùng CPU và không gửi video hoặc âm thanh nguồn lên máy chủ.
+Tùy chọn Philippines trong app 1.6 gửi văn bản tới Google để dịch/tạo giọng
+Filipino online; đây là nhánh riêng, không phải giọng trong bộ Piper offline.
 
 Quy trình sử dụng
 1. Chọn video rồi nhận lời để có bản nháp.

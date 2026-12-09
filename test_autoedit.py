@@ -62,7 +62,7 @@ class AutomaticDraftTests(unittest.TestCase):
         self.check_draft(result, source)
         self.assertLess(len(str(Path(result['output']).parent)), 260)
 
-    @unittest.skipUnless(speech.speech_status()['tts_available'] and speech.speech_status()['asr_available'], 'Speech runtime required')
+    @unittest.skipUnless(speech.speech_status()['tts']['offline_available'] and speech.speech_status()['asr_available'], 'Speech runtime required')
     def test_real_asr_then_ai_voice_is_an_unreviewed_preview(self):
         known = speech.synthesize_voice('Xin chào. Đây là giọng đọc tiếng Việt được tạo trên máy tính.', self.root / 'fixtures')
         source = self.root / 'lời_tiếng_Việt.mp4'
@@ -82,7 +82,7 @@ class AutomaticDraftTests(unittest.TestCase):
         self.assertNotIn('ghiền mì', result['draft']['transcript'].casefold())
         self.assertEqual(result['draft']['recipe']['source_audio_gain'], 0)
 
-    @unittest.skipUnless(speech.speech_status()['tts_available'], 'Speech runtime required')
+    @unittest.skipUnless(speech.speech_status()['tts']['offline_available'], 'Speech runtime required')
     def test_two_corrected_scripts_remain_separate(self):
         first = autoedit.prepare_preview(self.silent, self.root / 'separate', {'transcript_override': 'Xin chào Việt Nam.'})
         second = autoedit.prepare_preview(self.silent, self.root / 'separate', {'transcript_override': 'Đây là video thứ hai.'})

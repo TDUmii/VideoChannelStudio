@@ -1,6 +1,10 @@
-VideoChannel Studio 1.5.0
+VideoChannel Studio 1.6.0
 
 This application uses Python, PySide6/Qt, NumPy, Pillow and FFmpeg/FFprobe.
+The optional Philippines market sends text to public Google Translate and
+Google Translate TTS endpoints through an unofficial client. No Google Cloud
+voice, fixed voice identity or service availability is promised. Google is
+not affiliated with this application. Source video and audio remain local.
 It runs locally; it is not affiliated with Shopee or Sea Group.
 
 Offline speech runtime is distributed as a separate process and model folder.

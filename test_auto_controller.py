@@ -39,6 +39,7 @@ def fake_preview(path, output_dir, options=None, progress=None, cancel=None):
     engine._cancel(cancel)
     source = Path(path)
     options = dict(options or {})
+    market = options.get('market', 'vn')
     folder = engine._workspace(output_dir, 'synthetic_preview', source.stem)
     output = folder / 'preview.mp4'
     shutil.copyfile(source, output)
@@ -51,6 +52,14 @@ def fake_preview(path, output_dir, options=None, progress=None, cancel=None):
                'asr_metrics': {'profile': options.get('asr_profile', 'accurate'),
                                'preprocessing': {'enabled': options.get('preprocess', True),
                                                  'fixture': 'Synthetic controller metadata'}},
+               'market': market,
+               'source_transcript': options.get('source_transcript_override', 'Synthetic source words for ' + source.stem),
+               'source_language': options.get('language', 'vi'),
+               'target_language': 'tl' if market == 'ph' else 'vi',
+               'tts_provider': 'google_translate_tts' if market == 'ph' else 'piper',
+               'translation_provider': 'google_translate' if market == 'ph' else '',
+               'translation_metrics': {'fixture': 'Synthetic translation metadata, no network request'},
+               'translation_review_required': market == 'ph',
                'recipe': {'layout': 'blur_background', 'quality': 'high'}}
     return {'kind': 'auto_preview', 'source': str(source), 'output': str(output),
             'draft': details, 'metrics': {'output_sha256': details['output_sha256']},
@@ -85,7 +94,7 @@ def run():
                                  (source_ids, {'use_ai': 'yes'})]:
                 assert controller.prepare_auto(ids, options) == []
                 assert len(controller.jobs) == before
-            preview_jobs = controller.prepare_auto(source_ids + source_ids, {'use_ai': True})
+            preview_jobs = controller.prepare_auto(source_ids + source_ids, {'use_ai': True, 'market': 'vn'})
             assert len(preview_jobs) == 2
             settle(controller)
             assert len(controller.drafts) == 2 and seen
@@ -241,7 +250,7 @@ def run_production():
                 assert c.prepare_auto(source_ids, invalid) == []
                 assert (len(c.jobs), len(c.drafts)) == before, 'Invalid ASR options partially queued a batch.'
 
-            queued = c.prepare_auto(source_ids, {'asr_profile': 'fast', 'preprocess': False, 'language': 'auto'})
+            queued = c.prepare_auto(source_ids, {'market': 'vn', 'asr_profile': 'fast', 'preprocess': False, 'language': 'auto'})
             assert len(queued) == 2
             draft_ids = [c.jobs[j]['draft_id'] for j in queued]
             before = len(c.jobs)
@@ -414,7 +423,135 @@ def run_scale_and_emissions():
     print('PASS: cancel-all beyond 100, bounded retry with notice, and one draft refresh per bulk control.')
 
 
+def run_philippines_market():
+    """Language/provenance rules use synthetic previews; no text is sent online."""
+    with tempfile.TemporaryDirectory(prefix='vcs-ph-market-') as folder:
+        root = Path(folder)
+        source = root / 'synthetic_ph.mp4'
+        engine.run_command(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i',
+                            'color=purple:size=144x256:rate=12:duration=0.6',
+                            '-c:v', 'libx264', '-y', source], timeout=30)
+        before_hash = digest(source)
+        c = Controller(Store(root / 'profile'))
+        c.update_settings({'output_dir': str(root / 'exports'), 'auto_import_outputs': False})
+        c.add_files([str(source)])
+        settle(c)
+        source_id = next(iter(c.library))
+        with patch('autoedit.prepare_preview', side_effect=fake_preview):
+            before_jobs = len(c.jobs)
+            for options in ({'market': 'unknown'}, {'market': None}):
+                assert c.prepare_auto([source_id], options) == []
+                assert len(c.jobs) == before_jobs
+
+            fresh = c.prepare_auto([source_id])[0]
+            configured = c.jobs[fresh]['spec']['options']
+            assert configured['market'] == 'ph' and configured['language'] == 'auto'
+            settle(c)
+            ph = c.drafts[c.jobs[fresh]['draft_id']]
+            assert ph['market'] == 'ph' and ph['target_language'] == 'tl'
+            assert ph['tts_provider'] == 'google_translate_tts'
+            assert ph['translation_provider'] == 'google_translate'
+            assert ph['translation_review_required'] and ph['content_review_required']
+            source_words = ph['source_transcript']
+            assert source_words and ph['translation_metrics']['fixture']
+
+            for language in ('tl', 'en'):
+                job = c.prepare_auto([source_id], {'market': 'ph', 'language': language})
+                assert len(job) == 1
+                assert c.jobs[job[0]]['spec']['options']['language'] == language
+                c.cancel_job(job[0])
+                settle(c)
+
+            # Editing the target must never overwrite/retranslate the source.
+            target_words = 'Magandang araw. Ito ang unang video.'
+            changed = c.regenerate_auto(ph['id'], target_words)
+            assert changed
+            settle(c)
+            ph = c.drafts[ph['id']]
+            assert ph['transcript'] == target_words and ph['source_transcript'] == source_words
+            assert ph['market'] == 'ph' and ph['target_language'] == 'tl'
+            improved = c.reprocess_auto([ph['id']], {'asr_profile': 'fast'})
+            assert len(improved) == 1
+            assert c.jobs[improved[0]]['spec']['options']['transcript_override'] == target_words
+            settle(c)
+
+            # Exact-copy export keeps market/source/target evidence as well.
+            assert c.export_auto([ph['id']], 'channel-a') == []
+            exported = c.export_auto([ph['id']], 'channel-a', {'reviewed_ids': [ph['id']]})
+            assert len(exported) == 1
+            settle(c)
+            result = c.jobs[exported[0]]['result']
+            assert result['metrics']['market'] == 'ph'
+            assert result['metrics']['source_transcript'] == source_words
+            assert result['metrics']['target_language'] == 'tl'
+            assert result['metrics']['tts_provider'] == 'google_translate_tts'
+            assert digest(result['output']) == c.drafts[ph['id']]['preview_sha256']
+
+            # A target correction in another language is not reused on market change.
+            switched = c.reprocess_auto([ph['id']], {'market': 'vn'})
+            assert len(switched) == 1
+            assert 'transcript_override' not in c.jobs[switched[0]]['spec']['options']
+            assert c.jobs[switched[0]]['spec']['options']['market'] == 'vn'
+            settle(c)
+            assert c.drafts[ph['id']]['market'] == 'vn'
+
+            # A persisted 1.5 draft with no market stays Vietnamese on edit/retry.
+            legacy_job = c.prepare_auto([source_id], {'market': 'vn', 'language': 'vi'})[0]
+            settle(c)
+            legacy_id = c.jobs[legacy_job]['draft_id']
+            legacy = c.drafts[legacy_id]
+            for key in ('market', 'target_language', 'source_language', 'tts_provider', 'translation_provider', 'translation_metrics', 'translation_review_required'):
+                legacy.pop(key, None)
+            legacy['options'].pop('market', None)
+            c._save_draft(legacy)
+            correction = 'Lời tiếng Việt đã sửa riêng.'
+            legacy_edit = c.regenerate_auto(legacy_id, correction)
+            assert c.jobs[legacy_edit]['spec']['options']['market'] == 'vn'
+            c.cancel_job(legacy_edit)
+            settle(c)
+            retried = c.retry_auto([legacy_id])
+            assert len(retried) == 1
+            assert c.jobs[retried[0]]['spec']['options']['market'] == 'vn'
+            assert c.jobs[retried[0]]['spec']['options']['transcript_override'] == correction
+            settle(c)
+            assert c.drafts[legacy_id]['target_language'] == 'vi'
+            localized = c.reprocess_auto([legacy_id], {'market': 'ph'})
+            assert len(localized) == 1
+            localized_options = c.jobs[localized[0]]['spec']['options']
+            assert 'transcript_override' not in localized_options
+            assert localized_options['source_transcript_override'] == correction
+            assert localized_options['language'] == 'vi'
+            settle(c)
+            assert c.drafts[legacy_id]['market'] == 'ph'
+            assert c.drafts[legacy_id]['source_transcript'] == correction
+
+            # Failed Google narration is visibly original and still needs review.
+            def unavailable_google(*args, **kwargs):
+                result = fake_preview(*args, **kwargs)
+                result['draft'].update(narration_mode='original', voice_path='', tts_provider='',
+                                       warnings=['Synthetic Google service unavailable; retained original audio.'],
+                                       content_review_required=True)
+                return result
+            with patch('autoedit.prepare_preview', side_effect=unavailable_google):
+                fallback_job = c.prepare_auto([source_id], {'market': 'ph'})[0]
+                settle(c)
+            fallback = c.drafts[c.jobs[fallback_job]['draft_id']]
+            assert fallback['market'] == 'ph' and fallback['narration_mode'] == 'original'
+            assert not fallback['tts_provider'] and fallback['content_review_required']
+            before_jobs = len(c.jobs)
+            assert c.export_auto([fallback['id']], 'channel-a') == []
+            assert len(c.jobs) == before_jobs
+        c.shutdown()
+        resumed = Controller(Store(root / 'profile'))
+        assert resumed.drafts[legacy_id]['market'] == 'ph'
+        assert resumed.drafts[fallback['id']]['market'] == 'ph'
+        resumed.shutdown()
+        assert digest(source) == before_hash
+    print('PASS: PH defaults, separate source/target, legacy Vietnamese migration, market-change isolation and reviewed exact-copy export.')
+
+
 if __name__ == '__main__':
     run()
     run_production()
     run_scale_and_emissions()
+    run_philippines_market()

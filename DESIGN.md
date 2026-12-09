@@ -36,7 +36,7 @@ The native dialog opens at 860x760 with a 700x650 minimum. Selected-source count
 - Voice replacement sets the gain of the entire source audio to zero by default and explains that original music/effects are muted too. Users may increase source gain. This is not source separation. A table holds up to eight additional audio files with gain, start time, loop and fade values, validated before queuing.
 - Xuất keeps source dimensions/FPS by default, exposes deliberate trim bounds and retains optional subtitle/replacement-file and output-check controls. The high-quality preset prioritizes detail while still reencoding.
 
-The shipped standard voice is **Tiếng Việt - VAIS1000 (offline)** via Piper 1.9.0 on CPU. Recognition uses FFmpeg whisper.cpp and Silero VAD; version 1.5 adds large-v3-turbo Q5_0 for accurate mode and keeps base multilingual for fast mode. Neither recognition correctness nor original speaker identity is implied. The app never uploads scripts/media or downloads speech resources during use.
+The shipped standard voice is **Tiếng Việt - VAIS1000 (offline)** via Piper 1.9.0 on CPU. Recognition uses FFmpeg whisper.cpp and Silero VAD; version 1.5 adds large-v3-turbo Q5_0 for accurate mode and keeps base multilingual for fast mode. Neither recognition correctness nor original speaker identity is implied. The 1.3 offline flow did not upload scripts/media or download speech resources during use; version 1.6 adds explicit text-only online Google translation and Filipino narration.
 
 ## Version 1.3.0 UI verification
 
@@ -59,3 +59,13 @@ The library adds one compact recognition row with accurate/fast profile, preproc
 Batch controls use selected eligible rows, or visible eligible rows if none are selected. Reprocessing uses current recognition settings while retaining manual per-video scripts; dirty local text blocks that action. Previous/Next and keyboard navigation move across visible rows without approving them. Actual preprocessing metadata exposes RMS before/after and a processed WAV listening action; unavailable metadata does not invent numbers. Source/result playback, revision-bound review and exact preview export remain unchanged.
 
 `test_auto_ui.py` verifies synchronized options, one-click multiple-source submission, processing metadata/listening, filtered operation scope, retry/cancel/reprocess, dirty guards, per-version approval, navigation and native decoded preview. Captures at 1280x840 and 1050x700 are in `tests_output/v1_5_ui`. The UI fixture is labelled synthetic and does not certify speech recognition.
+
+## Version 1.6.0 Philippines market audio
+
+New runs default to Philippines / Google Filipino, while existing Vietnamese drafts retain their own market. Source language is a separate choice (auto, Vietnamese, Filipino/Tagalog, English). Market and duration policy are synchronized between Library and the automatic settings menu. The PH default permits a bounded final-frame hold to read the translated script fully; keep-duration remains explicit. The visible note explains that Google receives text for translation/TTS while video and source audio remain local.
+
+The automatic editor names the Filipino target script and offers a collapsible read-only source transcript for comparison. A scrollable script pane keeps both texts reachable at the native minimum size. Editing the target regenerates narration from that target; it does not silently retranslate it. Every PH row, including source-audio fallbacks, requires a revision-bound translation/content check. Fallback rows explicitly say that Filipino narration is not present.
+
+Manual audio editing supports the Google Filipino voice with separate source and target text. Users can correct the source, request translation, review the target and synthesize. Translation callbacks are bound to the correct job and current source/target revisions; late responses cannot overwrite changed text or another dialog. Selecting a Google voice does not silently reinterpret an old Vietnamese script as Filipino.
+
+`test_auto_ui.py` and `test_ui_speech.py` use labelled synthetic controllers and native test media to verify market/language defaults, separate source/target text, target-only regeneration, PH review/fallback rules, duration policy, manual translation jobs and stale-result protection. Native captures are in `tests_output/v1_6_ui`; online service/translation/audio fidelity is checked separately by runtime integration tests.

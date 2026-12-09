@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QFileDialog, QComboBox, QCheckBox, QLineEdit, QDoubleSpinBox, QSpinBox,
     QGroupBox, QScrollArea, QPlainTextEdit, QTreeWidget, QTreeWidgetItem,
     QProgressBar, QDialog, QDialogButtonBox, QSlider, QSizePolicy,
-    QTabWidget, QMessageBox, QMenu, QWidgetAction,
+    QTabWidget, QMessageBox, QMenu, QWidgetAction, QLayout,
 )
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PySide6.QtMultimediaWidgets import QVideoWidget
@@ -227,6 +227,8 @@ class MainWindow(QMainWindow):
             controller.transcription_ready.connect(self._transcription_ready)
         if hasattr(controller,'voice_ready'):
             controller.voice_ready.connect(self._voice_ready)
+        if hasattr(getattr(controller,'translation_ready',None),'connect'):
+            controller.translation_ready.connect(self._translation_ready)
         if hasattr(getattr(controller, 'drafts_changed', None), 'connect'):
             controller.drafts_changed.connect(self._drafts_changed)
         state = controller.get_state()
@@ -242,7 +244,7 @@ class MainWindow(QMainWindow):
             self._job_changed(job)
         status = state.get('tool_status', {})
         tools_ok = all(bool(status.get(k, {}).get('available')) for k in ('ffmpeg', 'ffprobe'))
-        self.tool_label.setText('Offline  •  FFmpeg sẵn sàng' if tools_ok else 'Chưa tìm thấy FFmpeg / FFprobe')
+        self.tool_label.setText('FFmpeg sẵn sàng • PH dùng văn bản online' if tools_ok else 'Chưa tìm thấy FFmpeg / FFprobe')
         self.nav.setCurrentRow(0)
         add_action = QAction('Thêm video', self)
         add_action.setShortcut(QKeySequence.Open)
@@ -277,6 +279,16 @@ class MainWindow(QMainWindow):
         self.library_count = label('Chưa có video', 'muted')
         toolbar.addWidget(self.library_count)
         lo.addLayout(toolbar)
+        market_row = QHBoxLayout()
+        market_row.addWidget(label('Thị trường'))
+        self.library_market = self._market_control('library')
+        market_row.addWidget(self.library_market)
+        market_row.addWidget(label('Độ dài'))
+        self.library_duration_policy = self._duration_control('library')
+        market_row.addWidget(self.library_duration_policy, 1)
+        self.library_online_note = label('Google nhận văn bản để dịch/tạo giọng; video xử lý trên máy.', 'muted', True)
+        lo.addLayout(market_row)
+        lo.addWidget(self.library_online_note)
         recognition = QHBoxLayout()
         recognition.addWidget(label('Nhận lời tự động'))
         self.library_asr_profile, self.library_preprocess, self.library_language = self._recognition_controls('library')
@@ -394,16 +406,22 @@ class MainWindow(QMainWindow):
         settings_form = QFormLayout(settings_body)
         settings_form.setContentsMargins(12, 12, 12, 12)
         self.auto_asr_profile, self.auto_preprocess, self.auto_language = self._recognition_controls('auto')
+        self.auto_market = self._market_control('auto')
+        self.auto_duration_policy = self._duration_control('auto')
+        settings_form.addRow('Thị trường', self.auto_market)
+        settings_form.addRow('Độ dài video', self.auto_duration_policy)
         settings_form.addRow('Mô hình', self.auto_asr_profile)
         settings_form.addRow(self.auto_preprocess)
-        settings_form.addRow('Ngôn ngữ', self.auto_language)
+        settings_form.addRow('Ngôn ngữ nguồn', self.auto_language)
+        self.auto_online_note = label('Google nhận văn bản để dịch/tạo giọng; video xử lý trên máy.', 'muted', True)
+        settings_form.addRow(self.auto_online_note)
         settings_form.addRow(label('Áp dụng khi dựng mới hoặc Dựng lại theo thiết lập. Lời đã sửa của từng video được giữ lại.', 'muted', True))
         settings_action = QWidgetAction(settings_menu)
         settings_action.setDefaultWidget(settings_body)
         settings_menu.addAction(settings_action)
         self.auto_settings_button.setMenu(settings_menu)
         production.addWidget(self.auto_settings_button)
-        for source, target in [(self.library_asr_profile, self.auto_asr_profile), (self.library_language, self.auto_language)]:
+        for source, target in [(self.library_asr_profile, self.auto_asr_profile), (self.library_language, self.auto_language), (self.library_duration_policy, self.auto_duration_policy)]:
             source.currentIndexChanged.connect(lambda _, source=source, target=target: target.setCurrentIndex(target.findData(source.currentData())))
             target.currentIndexChanged.connect(lambda _, source=source, target=target: source.setCurrentIndex(source.findData(target.currentData())))
         self.library_preprocess.toggled.connect(self.auto_preprocess.setChecked)
@@ -411,6 +429,9 @@ class MainWindow(QMainWindow):
         self.auto_asr_profile.currentIndexChanged.connect(self._asr_settings_changed)
         self.auto_preprocess.toggled.connect(self._asr_settings_changed)
         self.auto_language.currentIndexChanged.connect(self._asr_settings_changed)
+        self.auto_duration_policy.currentIndexChanged.connect(self._asr_settings_changed)
+        self.library_market.currentIndexChanged.connect(lambda: self._market_changed(self.library_market, self.auto_market))
+        self.auto_market.currentIndexChanged.connect(lambda: self._market_changed(self.auto_market, self.library_market))
         self.auto_bulk_button = button('Tác vụ hàng loạt', name='autoBulkTools')
         self.auto_bulk_button.setIcon(icon('more'))
         bulk_menu = QMenu(self.auto_bulk_button)
@@ -490,8 +511,10 @@ class MainWindow(QMainWindow):
         script_area = QWidget()
         sc = QVBoxLayout(script_area)
         sc.setContentsMargins(8, 0, 0, 0)
+        sc.setSizeConstraint(QLayout.SetMinimumSize)
         review_nav = QHBoxLayout()
-        review_nav.addWidget(label('Lời đọc của video', 'subheading'), 1)
+        self.auto_script_title = label('Lời đọc của video', 'subheading')
+        review_nav.addWidget(self.auto_script_title, 1)
         self.auto_previous_button = button('Trước', lambda: self._auto_move_review(-1), name='autoPreviousButton')
         self.auto_previous_button.setIcon(icon('back'))
         self.auto_next_button = button('Tiếp', lambda: self._auto_move_review(1), name='autoNextButton')
@@ -509,6 +532,18 @@ class MainWindow(QMainWindow):
         self.auto_processed_button.setIcon(icon('play'))
         asr_row.addWidget(self.auto_processed_button)
         sc.addLayout(asr_row)
+        self.auto_source_toggle = QCheckBox('Xem bản chép nguồn để đối chiếu bản dịch')
+        self.auto_source_toggle.setObjectName('autoSourceTranscriptToggle')
+        sc.addWidget(self.auto_source_toggle)
+        self.auto_source_transcript = QPlainTextEdit()
+        self.auto_source_transcript.setObjectName('autoSourceTranscript')
+        self.auto_source_transcript.setReadOnly(True)
+        self.auto_source_transcript.setMinimumHeight(64)
+        self.auto_source_transcript.setMaximumHeight(82)
+        self.auto_source_transcript.setPlaceholderText('Bản chép từ nguồn, chưa phải bản dịch.')
+        self.auto_source_transcript.hide()
+        self.auto_source_toggle.toggled.connect(self.auto_source_transcript.setVisible)
+        sc.addWidget(self.auto_source_transcript)
         self.auto_transcript = QPlainTextEdit()
         self.auto_transcript.setObjectName('autoTranscript')
         self.auto_transcript.setPlaceholderText('Bản nhận lời của riêng video này. Có thể sửa rồi tạo lại bản xem trước.')
@@ -524,7 +559,12 @@ class MainWindow(QMainWindow):
         sc.addWidget(self.auto_review)
         self.auto_edit_note = label('', 'muted', True)
         sc.addWidget(self.auto_edit_note)
-        detail.addWidget(script_area)
+        self.auto_script_scroll = QScrollArea()
+        self.auto_script_scroll.setObjectName('autoScriptScroll')
+        self.auto_script_scroll.setWidgetResizable(True)
+        self.auto_script_scroll.setFrameShape(QFrame.NoFrame)
+        self.auto_script_scroll.setWidget(script_area)
+        detail.addWidget(self.auto_script_scroll)
         detail.setSizes([400, 420])
         detail.setStretchFactor(0, 1)
         detail.setStretchFactor(1, 1)
@@ -580,16 +620,53 @@ class MainWindow(QMainWindow):
         preprocess.setToolTip('Xử lý một bản âm thanh riêng để nhận lời; giữ nguyên tệp nguồn.')
         language = QComboBox()
         language.setObjectName(prefix + 'Language')
-        language.addItem('Tiếng Việt', 'vi')
-        language.addItem('Tự nhận ngôn ngữ', 'auto')
+        language.addItem('Nguồn: Tự nhận ngôn ngữ', 'auto')
+        language.addItem('Nguồn: Tiếng Việt', 'vi')
+        language.addItem('Nguồn: Filipino / Tagalog', 'tl')
+        language.addItem('Nguồn: Tiếng Anh', 'en')
         return profile, preprocess, language
 
+    def _market_control(self, prefix):
+        market = QComboBox()
+        market.setObjectName(prefix + 'Market')
+        market.addItem('Philippines - Google Filipino', 'ph')
+        market.addItem('Việt Nam - giọng Việt offline', 'vn')
+        market.setToolTip('Philippines dịch văn bản sang Filipino/Tagalog và tạo giọng Google online. Việt Nam giữ quy trình tiếng Việt offline.')
+        return market
+
+    def _duration_control(self, prefix):
+        control = QComboBox()
+        control.setObjectName(prefix + 'DurationPolicy')
+        control.addItem('Đọc đủ lời, nối dài khung cuối nếu cần', 'extend')
+        control.addItem('Giữ nguyên độ dài video', 'keep')
+        control.setToolTip('Nối dài chỉ giữ thêm khung cuối để đọc đủ bản dịch, không lặp hoặc đảo cảnh. Chọn Giữ nguyên nếu không muốn thay thời lượng; lời quá dài sẽ được báo rõ.')
+        return control
+
+    def _market_changed(self, source, target):
+        value = source.currentData()
+        target.blockSignals(True)
+        target.setCurrentIndex(target.findData(value))
+        target.blockSignals(False)
+        language = 'auto' if value == 'ph' else 'vi'
+        for control in (self.library_language, self.auto_language):
+            control.blockSignals(True)
+            control.setCurrentIndex(control.findData(language))
+            control.blockSignals(False)
+        for control in (self.library_duration_policy, self.auto_duration_policy):
+            control.blockSignals(True)
+            control.setCurrentIndex(control.findData('extend' if value == 'ph' else 'keep'))
+            control.blockSignals(False)
+        self._asr_settings_changed()
+
     def _auto_run_options(self):
-        return {'asr_profile': self.auto_asr_profile.currentData(), 'preprocess': self.auto_preprocess.isChecked(), 'language': self.auto_language.currentData()}
+        return {'asr_profile': self.auto_asr_profile.currentData(), 'preprocess': self.auto_preprocess.isChecked(), 'language': self.auto_language.currentData(), 'market': self.auto_market.currentData(), 'duration_policy': self.auto_duration_policy.currentData()}
 
     def _asr_settings_changed(self, *_):
-        self.auto_settings_button.setText('Nhận lời: ' + self.auto_asr_profile.currentText())
+        self.auto_settings_button.setText(('PH: ' if self.auto_market.currentData() == 'ph' else 'VN: ') + self.auto_asr_profile.currentText())
         self.auto_settings_button.setToolTip(self.auto_language.currentText() + ' | ' + ('Tự cân âm / lọc nhiễu' if self.auto_preprocess.isChecked() else 'Không xử lý âm trước nhận lời') + '. Áp dụng cho lượt dựng mới hoặc Dựng lại theo thiết lập.')
+        online = self.auto_market.currentData() == 'ph'
+        self.library_online_note.setText('Google nhận văn bản online; có thể nối dài khung cuối theo thiết lập. Video xử lý trên máy.' if online else 'Nhận lời và giọng Việt chạy offline trên máy.')
+        self.auto_online_note.setText(self.library_online_note.text())
 
     def _prepare_auto(self):
         ids = self._selected_library_ids()
@@ -603,7 +680,7 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _auto_token(draft):
-        return (draft.get('preview_path', ''), draft.get('revision', 0), draft.get('transcript', ''))
+        return (draft.get('preview_path', ''), draft.get('revision', 0), draft.get('transcript', ''), draft.get('source_transcript', ''), draft.get('market', 'vn'), draft.get('target_language', 'vi'))
 
     def _auto_draft(self, ident=None):
         ident = ident or self._auto_current_id
@@ -619,7 +696,11 @@ class MainWindow(QMainWindow):
         return draft.get('status') in ('ready', 'exported') and bool(draft.get('preview_path'))
 
     def _auto_exportable(self, draft):
-        return self._auto_ready(draft) and not self._auto_dirty(draft) and (not draft.get('content_review_required', draft.get('narration_mode') == 'ai') or self._auto_reviewed(draft))
+        return self._auto_ready(draft) and not self._auto_dirty(draft) and (not self._auto_needs_review(draft) or self._auto_reviewed(draft))
+
+    @staticmethod
+    def _auto_needs_review(draft):
+        return bool(draft.get('market') == 'ph' or draft.get('translation_review_required') or draft.get('content_review_required', draft.get('narration_mode') == 'ai'))
 
     def _auto_visible_ids(self):
         return [self.auto_table.item(row, 0).data(Qt.UserRole) for row in range(self.auto_table.rowCount()) if not self.auto_table.isRowHidden(row) and self.auto_table.item(row, 0)]
@@ -642,7 +723,7 @@ class MainWindow(QMainWindow):
         visible = []
         for row, draft in enumerate(self.drafts):
             status = draft.get('status')
-            fits = (mode == 'all' or mode == 'review' and self._auto_ready(draft) and draft.get('content_review_required', draft.get('narration_mode') == 'ai') and not self._auto_reviewed(draft)
+            fits = (mode == 'all' or mode == 'review' and self._auto_ready(draft) and self._auto_needs_review(draft) and not self._auto_reviewed(draft)
                     or mode == 'ready' and status == 'ready' or mode == 'active' and status in ('queued', 'preparing', 'exporting')
                     or mode == 'failed' and status in ('failed', 'cancelled') or mode == 'exported' and status == 'exported'
                     or mode == 'original' and draft.get('narration_mode') != 'ai')
@@ -666,7 +747,7 @@ class MainWindow(QMainWindow):
             return
         active = sum(d.get('status') in ('queued', 'preparing', 'exporting') for d in self.drafts)
         ready = sum(d.get('status') == 'ready' for d in self.drafts)
-        review = sum(self._auto_ready(d) and d.get('content_review_required', d.get('narration_mode') == 'ai') and not self._auto_reviewed(d) for d in self.drafts)
+        review = sum(self._auto_ready(d) and self._auto_needs_review(d) and not self._auto_reviewed(d) for d in self.drafts)
         errors = sum(d.get('status') in ('failed', 'cancelled') for d in self.drafts)
         exported = sum(d.get('status') == 'exported' for d in self.drafts)
         visible = len(self._auto_visible_ids())
@@ -737,9 +818,9 @@ class MainWindow(QMainWindow):
         self.auto_table.setRowCount(len(self.drafts))
         self.auto_table.clearSelection()
         for row, draft in enumerate(self.drafts):
-            mode = 'Giọng AI' if draft.get('narration_mode') == 'ai' else 'Giữ tiếng nguồn'
+            mode = ('Google Filipino' if draft.get('market') == 'ph' else 'Giọng AI Việt') if draft.get('narration_mode') == 'ai' else 'Giữ tiếng nguồn'
             values = [draft.get('name') or Path(draft.get('source', '')).name, {'ready': 'Sẵn sàng xem', 'exported': 'Đã xuất', 'exporting': 'Đang xuất', 'preparing': 'Đang dựng', 'queued': 'Đang chờ', 'failed': 'Lỗi', 'cancelled': 'Đã hủy'}.get(draft.get('status'), draft.get('status', '')),
-                      mode, 'Đã kiểm tra' if self._auto_reviewed(draft) else ('Cần kiểm tra' if draft.get('content_review_required') else 'Xem lại'), '; '.join(draft.get('warnings') or [])]
+                      mode, 'Đã kiểm tra' if self._auto_reviewed(draft) else ('Cần kiểm tra' if self._auto_needs_review(draft) else 'Xem lại'), '; '.join(draft.get('warnings') or [])]
             for col, value in enumerate(values):
                 item = QTableWidgetItem(str(value))
                 item.setData(Qt.UserRole, draft['id'])
@@ -762,12 +843,21 @@ class MainWindow(QMainWindow):
         self.auto_transcript.blockSignals(True)
         self.auto_transcript.setPlainText(self._auto_edits.get(draft['id'], draft.get('transcript') or '') if draft else '')
         self.auto_transcript.blockSignals(False)
+        philippines = bool(draft and draft.get('market') == 'ph')
+        self.auto_script_title.setText('Bản dịch Filipino / Tagalog' if philippines else 'Lời đọc của video')
+        self.auto_source_toggle.setVisible(philippines)
+        self.auto_source_transcript.setPlainText((draft or {}).get('source_transcript') or '')
+        self.auto_source_transcript.setVisible(philippines and self.auto_source_toggle.isChecked())
+        self.auto_transcript.setPlaceholderText('Bản dịch Filipino của video này. Sửa rồi tạo lại giọng Google; không tự dịch lại lời đã sửa.' if philippines else 'Bản nhận lời riêng của video. Sửa rồi tạo lại bản xem trước.')
+        self.auto_review.setText('Đã đối chiếu bản dịch, lời đọc và nội dung' if philippines else 'Đã kiểm tra lời đọc và nội dung')
         self.auto_review.blockSignals(True)
         self.auto_review.setChecked(bool(draft and self._auto_reviewed(draft)))
         self.auto_review.blockSignals(False)
         warnings = (draft or {}).get('warnings') or []
         warning = warnings[0] if warnings else ('Giọng AI cần nghe và kiểm tra với nguồn.' if draft and draft.get('narration_mode') == 'ai' else 'Tiếng nguồn được giữ lại. Xem và nghe trước khi xuất.')
         self.auto_warning.setText(warning if draft else 'Chọn một bản dựng để xem và kiểm tra nội dung.')
+        if philippines and draft.get('narration_mode') != 'ai':
+            self.auto_warning.setText('Chưa có giọng Filipino trong bản này; đang giữ tiếng nguồn. ' + self.auto_warning.text())
         self.auto_warning.setToolTip('\n'.join(warnings) or self.auto_warning.text())
         metrics = (draft or {}).get('asr_metrics', {})
         processed = metrics.get('preprocessing', {})
@@ -1432,9 +1522,15 @@ class MainWindow(QMainWindow):
         audio_body=page('Âm thanh','audio')
         voice_group=QGroupBox('Lời đọc và giọng AI')
         voice_lo=QVBoxLayout(voice_group)
-        speech_note=label('Chép lời, kiểm tra nội dung rồi tạo giọng. Có thể nhập lời đọc của bạn trực tiếp.', 'muted',True)
+        speech_note=label('Chép lời, kiểm tra nội dung rồi tạo giọng. Google Filipino cần văn bản Filipino/Tagalog.', 'muted',True)
         speech_note.setObjectName('reworkSpeechStatus')
         voice_lo.addWidget(speech_note)
+        source_text=QPlainTextEdit()
+        source_text.setObjectName('reworkSourceTranscript')
+        source_text.setMaximumHeight(75)
+        source_text.setPlaceholderText('Bản chép nguồn. Sửa tên sản phẩm và con số tại đây trước khi dịch sang Filipino.')
+        source_text.hide()
+        voice_lo.addWidget(source_text)
         transcript=QPlainTextEdit()
         transcript.setObjectName('reworkTranscript')
         transcript.setPlaceholderText('Lời đọc cần giữ lại hoặc thay thế. Hãy kiểm tra bản chép lời trước khi tạo giọng.')
@@ -1448,6 +1544,8 @@ class MainWindow(QMainWindow):
         status=self.speech_status
         for voice in status.get('voices',[]):
             voice_combo.addItem(voice.get('name') or voice['id'],voice['id'])
+        if self.library_market.currentData() == 'ph' and voice_combo.findData('google_tl') >= 0:
+            voice_combo.setCurrentIndex(voice_combo.findData('google_tl'))
         if not voice_combo.count():
             voice_combo.addItem('Chưa có giọng trên máy', '')
         synth_button=button('Tạo giọng AI',name='synthesizeButton')
@@ -1457,6 +1555,11 @@ class MainWindow(QMainWindow):
         speech_row.addWidget(voice_combo,1)
         speech_row.addWidget(synth_button)
         voice_lo.addLayout(speech_row)
+        translate_button=button('Dịch nguồn sang Filipino',name='translateFilipinoButton')
+        translate_button.setIcon(icon('compare'))
+        voice_lo.addWidget(translate_button)
+        google_note=label('Google nhận văn bản để dịch/tạo giọng; video và tiếng nguồn vẫn xử lý trên máy.', 'muted',True)
+        voice_lo.addWidget(google_note)
         if not status.get('asr_available') or not status.get('tts_available'):
             voice_lo.addWidget(label('Bộ giọng/nhận dạng chưa sẵn sàng. Bạn vẫn có thể chọn tệp giọng đã tạo trên máy.', 'muted',True))
         use_voice=QCheckBox('Dùng giọng đọc này thay tiếng gốc')
@@ -1574,7 +1677,7 @@ class MainWindow(QMainWindow):
             controls=dialog._speech
             controls['transcribe_jobs']=set()
             controls['transcribe_revision']=transcript.document().revision()
-            jobs=self.controller.transcribe([ids[0]],{'language':'vi'})
+            jobs=self.controller.transcribe([ids[0]],{'language':self.library_language.currentData()})
             controls['transcribe_jobs']=set(jobs or [])
             speech_note.setText('Đã xếp hàng chép lời. Chờ kết quả, sau đó kiểm tra và sửa câu chữ trước khi tạo giọng.' if jobs else 'Chưa xếp được tác vụ chép lời. Kiểm tra thông báo của ứng dụng.')
         def synthesize():
@@ -1583,6 +1686,9 @@ class MainWindow(QMainWindow):
                 speech_note.setText('Nhập hoặc chép lời đọc trước khi tạo giọng AI.')
                 return
             controls=dialog._speech
+            if voice_combo.currentData()=='google_tl' and not controls.get('google_ready'):
+                speech_note.setText('Văn bản đã có từ giọng khác. Dịch sang Filipino hoặc nhập lại kịch bản Filipino đã kiểm tra trước khi tạo giọng Google.')
+                return
             controls['voice_job']=None
             controls['voice_revision']=transcript.document().revision()
             controls['voice_selection']=voice_combo.currentData()
@@ -1590,16 +1696,56 @@ class MainWindow(QMainWindow):
             job=self.controller.synthesize(text,{'voice_id':voice_combo.currentData(),'speed':1.0})
             controls['voice_job']=job
             speech_note.setText('Đã xếp hàng tạo giọng. Bạn có thể tiếp tục chọn hình và nhạc trong lúc chờ.' if job else 'Chưa xếp được tác vụ tạo giọng. Kiểm tra thông báo của ứng dụng.')
+        def translate():
+            controls=dialog._speech
+            text=source_text.toPlainText().strip() or transcript.toPlainText().strip()
+            if not text:
+                speech_note.setText('Chép lời từ video hoặc nhập văn bản nguồn trước khi dịch.')
+                return
+            if not source_text.toPlainText().strip():
+                source_text.setPlainText(text)
+            controls['translation_job']=None
+            controls['translation_revision']=transcript.document().revision()
+            controls['translation_source']=text
+            job=self.controller.translate_script(text,{'source_language':self.library_language.currentData(),'target_language':'tl'})
+            controls['translation_job']=job
+            speech_note.setText('Đang dịch văn bản sang Filipino. Kiểm tra bản dịch trước khi tạo giọng Google.' if job else 'Chưa xếp được bản dịch. Kiểm tra kết nối và thông báo của ứng dụng.')
         transcribe_button.clicked.connect(transcribe);synth_button.clicked.connect(synthesize)
+        translate_button.clicked.connect(translate)
         dialog._speech={'transcript':transcript,'note':speech_note,'voice_path':voice_path,'ids':list(ids),
             'use_voice':use_voice,'voice_combo':voice_combo,'transcribe_jobs':set(),'voice_job':None,
-            'generated_voice_path':'','generated_voice_revision':None}
+            'generated_voice_path':'','generated_voice_revision':None,'source_text':source_text,
+            'translation_job':None,'translation_source':'','translation_revision':None,'google_ready':True}
+        def voice_selected():
+            google=voice_combo.currentData()=='google_tl'
+            source_text.setVisible(google)
+            translate_button.setVisible(google)
+            google_note.setVisible(google)
+            dialog._speech['google_ready']=not google or not bool(transcript.toPlainText().strip())
+            if dialog._speech['generated_voice_path'] and dialog._speech.get('voice_selection')!=voice_combo.currentData():
+                use_voice.setChecked(False)
+            transcript.setPlaceholderText('Văn bản Filipino / Tagalog sẽ được giọng Google đọc. Chép lời rồi dịch hoặc nhập kịch bản Filipino đã kiểm tra.' if google else 'Lời đọc tiếng Việt cần kiểm tra trước khi tạo giọng offline.')
+            synth_button.setEnabled(bool(voice_combo.currentData()))
+            if google:
+                speech_note.setText('Google Filipino online: đọc và sửa bản dịch Filipino trước khi tạo giọng. Văn bản được gửi tới Google.')
+            elif dialog._speech['generated_voice_path']:
+                speech_note.setText('Đã đổi lựa chọn giọng. Tạo lại và nghe giọng mới trước khi dùng cho bản xuất.')
+        voice_combo.currentIndexChanged.connect(voice_selected)
+        voice_selected()
         def script_changed():
             controls=dialog._speech
+            if voice_combo.currentData()=='google_tl':
+                controls['google_ready']=True
             if controls['generated_voice_path'] and controls['generated_voice_path']==voice_path.text() and controls['generated_voice_revision']!=transcript.document().revision():
                 use_voice.setChecked(False)
                 speech_note.setText('Lời đọc đã thay đổi. Tạo lại giọng AI trước khi dùng giọng này cho bản xuất.')
         transcript.textChanged.connect(script_changed)
+        def source_changed():
+            if voice_combo.currentData()=='google_tl':
+                dialog._speech['google_ready']=False
+                use_voice.setChecked(False)
+                speech_note.setText('Nguồn đã thay đổi. Dịch lại hoặc đối chiếu và sửa bản Filipino trước khi tạo giọng Google.')
+        source_text.textChanged.connect(source_changed)
         def submit_rework():
             try:
                 raw_end=end.text().strip().replace(',','.')
@@ -1641,12 +1787,36 @@ class MainWindow(QMainWindow):
             job_id=result.get('job_id')
             if not job_id or job_id not in controls['transcribe_jobs']:return
             controls['transcribe_jobs'].discard(job_id)
+            controls['source_text'].setPlainText(str(result.get('transcript') or ''))
             if controls['transcribe_revision']!=controls['transcript'].document().revision():
                 controls['note'].setText('Chép lời đã xong nhưng bạn đã sửa nội dung. Giữ bản đang viết; kết quả chép lời được lưu trong Lịch sử.')
                 return
             text=str(result.get('transcript') or '')
-            controls['transcript'].setPlainText(text)
-            controls['note'].setText('Đã chép lời. Kiểm tra và sửa nội dung rồi bấm Tạo giọng AI.' if text.strip() else 'Không nhận được lời nói rõ ràng. Bạn có thể nhập lời đọc trực tiếp.')
+            if controls['voice_combo'].currentData()=='google_tl':
+                controls['note'].setText('Đã chép nguồn. Kiểm tra phần nguồn rồi bấm Dịch nguồn sang Filipino; không dùng văn bản tiếng Việt làm giọng Filipino.' if text.strip() else 'Không nhận được lời nói rõ. Nhập kịch bản Filipino đã kiểm tra hoặc nhập lời nguồn để dịch.')
+            else:
+                controls['transcript'].setPlainText(text)
+                controls['note'].setText('Đã chép lời. Kiểm tra và sửa nội dung rồi bấm Tạo giọng AI.' if text.strip() else 'Không nhận được lời nói rõ ràng. Bạn có thể nhập lời đọc trực tiếp.')
+        except RuntimeError:
+            self._active_rework_dialog=None
+
+    def _translation_ready(self, result):
+        dialog=self._active_rework_dialog
+        if dialog is None:return
+        try:
+            controls=dialog._speech
+            if not result.get('job_id') or result['job_id']!=controls.get('translation_job'):return
+            controls['translation_job']=None
+            current_source=controls['source_text'].toPlainText().strip() or controls['transcript'].toPlainText().strip()
+            if controls['voice_combo'].currentData()!='google_tl' or controls['translation_revision']!=controls['transcript'].document().revision() or current_source!=controls['translation_source']:
+                controls['note'].setText('Bản dịch đã lưu trong Lịch sử; giữ phần bạn đang sửa vì nội dung hoặc giọng đã thay đổi.')
+                return
+            text=str(result.get('text') or result.get('translated_text') or '').strip()
+            if text:
+                controls['transcript'].setPlainText(text)
+                controls['note'].setText('Đã có bản dịch Filipino. Đối chiếu nguồn, sửa tên sản phẩm/con số rồi bấm Tạo giọng AI.')
+            else:
+                controls['note'].setText('Chưa nhận được bản dịch. Giữ nguồn và thử lại khi kết nối sẵn sàng.')
         except RuntimeError:
             self._active_rework_dialog=None
 

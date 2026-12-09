@@ -1,7 +1,8 @@
-"""Offline Vietnamese narration: reviewed Whisper draft and standard Piper voice.
+"""Local recognition and selectable Vietnamese/Google Filipino narration.
 
 The desktop executable never imports ML frameworks. FFmpeg handles ASR and a
 separate CPU helper handles synthesis. This module never accesses the network.
+The explicit Google voice branch delegates text-only online requests.
 """
 from __future__ import annotations
 
@@ -57,19 +58,24 @@ def speech_status():
     voices = [{'id': VOICE_ID, 'name': 'Tiếng Việt - VAIS1000 (offline)',
                'model': str(voice), 'config': str(config),
                'language': 'vi', 'sample_rate': 22050, 'license': 'CC BY 4.0 (model card)'}] if voice.is_file() and config.is_file() else []
+    offline_available = bool(helper and voices)
+    voices.append({'id': 'google_tl', 'name': 'Google Filipino / Tagalog (online)',
+                   'language': 'tl', 'provider': 'google_translate_tts', 'online': True,
+                   'description': 'Cần Internet; gửi văn bản để đọc bằng Google Translate TTS.'})
     profiles = [{'id': 'accurate', 'name': 'Chính xác - Whisper large-v3-turbo Q5',
                  'model': str(models['accurate']), 'available': bool(models['accurate'].is_file() and ffmpeg)},
                 {'id': 'fast', 'name': 'Nhanh - Whisper base',
                  'model': str(models['fast']), 'available': bool(models['fast'].is_file() and ffmpeg)}]
     return {'runtime': str(root), 'asr_available': bool(any(p['available'] for p in profiles)),
-            'tts_available': bool(helper and voices),
+            'tts_available': True,
             'asr': {'available': bool(any(p['available'] for p in profiles)), 'model': str(model),
                     'default_profile': 'accurate', 'profiles': profiles,
                     'vad_model': str(vad) if vad.is_file() else '',
                     'engine': 'FFmpeg whisper.cpp / OpenAI large-v3-turbo Q5 (accurate), base (fast)',
                     'ffmpeg': ffmpeg, 'language': 'vi'},
-            'tts': {'available': bool(helper and voices), 'helper': helper[0] if helper else '',
-                    'engine': 'Piper 1.9.0 / ONNX Runtime CPU'},
+            'tts': {'available': True, 'offline_available': offline_available, 'online_available': True,
+                    'helper': helper[0] if helper else '', 'engine': 'Piper 1.9.0 / ONNX Runtime CPU',
+                    'online_engine': 'Google Translate TTS (Filipino, unofficial endpoint)'},
             'voices': voices}
 
 def _wav_metrics(path):
@@ -198,8 +204,8 @@ def transcribe_video(path, output_dir, options=None, progress=None, cancel=None)
     _cancel(cancel)
     options = options or {}
     language = str(options.get('language', 'vi'))
-    if language not in ('vi', 'en', 'auto'):
-        raise ValueError('Ngôn ngữ nhận lời hỗ trợ: vi, en hoặc auto.')
+    if language not in ('vi', 'en', 'tl', 'auto'):
+        raise ValueError('Ngôn ngữ nhận lời hỗ trợ: vi, en, tl hoặc auto.')
     profile = str(options.get('profile', 'accurate'))
     if profile not in ('accurate', 'fast'):
         raise ValueError('Chế độ nhận lời phải là accurate hoặc fast.')
@@ -318,6 +324,9 @@ def synthesize_voice(text, output_dir, options=None, progress=None, cancel=None)
     """Create standard Vietnamese narration from user-reviewed UTF-8 text."""
     _cancel(cancel)
     options = options or {}
+    if options.get('voice_id') == 'google_tl':
+        from google_audio import synthesize_google
+        return synthesize_google(text, output_dir, options=options, progress=progress, cancel=cancel)
     text = str(text).strip()
     if not text or not any(char.isalnum() for char in text):
         raise ValueError('Nhập hoặc nhận lời rồi kiểm tra kịch bản trước khi tạo giọng.')

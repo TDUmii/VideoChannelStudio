@@ -17,7 +17,7 @@ import engine
 import speech
 
 
-def _script_warning(text, asr=None):
+def _script_warning(text, asr=None, market='vn'):
     """A conservative reject filter, never a claim that accepted words are correct."""
     if asr and asr.get('metrics', {}).get('noise_only_skipped'):
         return 'Chỉ phát hiện nhiễu nền đều, chưa có lời nói rõ. Giữ tiếng nguồn; không tạo giọng từ nhiễu.'
@@ -27,7 +27,7 @@ def _script_warning(text, asr=None):
     if len(text) > 5000:
         return 'Bản chép lời vượt 5.000 ký tự. Giữ tiếng nguồn; hãy chia hoặc sửa kịch bản.'
     letters = [c for c in text if c.isalpha()]
-    if any('LATIN' not in unicodedata.name(c, '') for c in letters):
+    if market == 'vn' and any('LATIN' not in unicodedata.name(c, '') for c in letters):
         return 'Lời nhận được có chữ ngoài bộ giọng tiếng Việt. Giữ tiếng nguồn, không tự dịch nội dung.'
     if len(words) > 12 and len(set(words)) / len(words) < .25:
         return 'Bản chép lời lặp nhiều, chưa đủ tin cậy. Giữ tiếng nguồn.'
@@ -39,7 +39,7 @@ def _script_warning(text, asr=None):
             return 'Âm thanh sau xử lý vẫn quá nhỏ. Giữ tiếng nguồn và bản chép lời để bạn kiểm tra.'
         common = {'và', 'là', 'của', 'cho', 'một', 'đây', 'xin', 'chào', 'các', 'bạn', 'được', 'có',
                   'không', 'trên', 'để', 'tôi', 'với', 'này', 'giọng', 'tiếng', 'việt', 'máy', 'tính'}
-        if len(words) < 2 or not common.intersection(words):
+        if market == 'vn' and (len(words) < 2 or not common.intersection(words)):
             return 'Chưa xác nhận được lời tiếng Việt phù hợp với bộ giọng. Giữ tiếng nguồn, không tự đoán hoặc dịch.'
         span = sum(max(0., float(s.get('end', 0)) - float(s.get('start', 0))) for s in asr.get('segments', []))
         if span <= 0 or len(text) / span > 60:
@@ -82,8 +82,10 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
         raise ValueError('Tùy chọn dùng giọng AI phải là bật hoặc tắt.')
     asr_profile = options.get('asr_profile', 'accurate')
     preprocess = options.get('preprocess', True)
-    language = options.get('language', 'vi')
-    if asr_profile not in ('accurate', 'fast') or not isinstance(preprocess, bool) or language not in ('vi', 'en', 'auto'):
+    market = options.get('market', 'vn')
+    language = options.get('language', 'auto' if market == 'ph' else 'vi')
+    duration_policy = options.get('duration_policy', 'extend' if market == 'ph' else 'keep')
+    if market not in ('ph', 'vn') or duration_policy not in ('extend', 'keep') or asr_profile not in ('accurate', 'fast') or not isinstance(preprocess, bool) or language not in ('vi', 'en', 'tl', 'auto'):
         raise ValueError('Thiết lập nhận lời không hợp lệ.')
     gain = float(options.get('background_gain', .12))
     if not math.isfinite(gain) or not 0 <= gain <= .5:
@@ -91,6 +93,9 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
     override = options.get('transcript_override') if 'transcript_override' in options else None
     if override is not None and (not isinstance(override, str) or len(override) > 5000):
         raise ValueError('Kịch bản sửa phải là văn bản, tối đa 5.000 ký tự.')
+    source_override = options.get('source_transcript_override')
+    if source_override is not None and (not isinstance(source_override, str) or len(source_override) > 5000):
+        raise ValueError('Lời nguồn sửa phải là văn bản, tối đa 5.000 ký tự.')
     source = engine._source(path)
     before = engine._sha(source, cancel)
     info = engine.probe(source, cancel)
@@ -108,17 +113,27 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
     committed = False
     started = time.monotonic()
     warnings, transcript, asr = [], '', None
+    source_transcript, translation_result = '', None
+    source_language, target_language = language, 'tl' if market == 'ph' else 'vi'
+    tts_provider = translation_provider = ''
+    extension = 0.
+    render_duration = duration
     script_origin = 'none'
     voice_path, voice_result, narration_mode = '', None, 'original'
     try:
         engine._tell(progress, 2, 'Đang kiểm tra nguồn và chuẩn bị bản xem trước...')
         if override is not None:
             transcript, script_origin = override.strip(), 'manual'
+            source_transcript = source_override or (transcript if market == 'vn' else '')
+            if market == 'ph':
+                translation_provider = 'manual_target_edit'
+        elif source_override is not None:
+            source_transcript, script_origin = source_override.strip(), 'manual_source'
         elif use_ai and engine._audio(info):
             try:
                 asr = speech.transcribe_video(source, folder, {'language': language, 'profile': asr_profile, 'preprocess': preprocess},
                     progress=lambda p, m: engine._tell(progress, 3 + p * .27, m), cancel=cancel)
-                transcript, script_origin = asr.get('transcript', '').strip(), 'asr'
+                source_transcript, script_origin = asr.get('transcript', '').strip(), 'asr'
                 dropped = asr.get('metrics', {}).get('silent_segments_dropped', 0)
                 if dropped:
                     warnings.append(f'Đã loại {dropped} đoạn nhận lời nằm trong khoảng nguồn im lặng. Kiểm tra bản nháp còn lại trước khi dùng giọng AI.')
@@ -129,29 +144,53 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
         elif not engine._audio(info):
             warnings.append('Video không có tiếng nguồn. Chỉ thêm nền, không tự bịa lời đọc.')
 
-        if use_ai and (override is not None or asr is not None):
-            reason = _script_warning(transcript, asr if script_origin == 'asr' else None)
+        if use_ai and (override is not None or source_override is not None or asr is not None):
+            reason = _script_warning(transcript if override is not None else source_transcript, asr if script_origin == 'asr' else None, market)
             if reason:
                 warnings.append(reason)
             else:
                 try:
+                    if override is None:
+                        if market == 'ph':
+                            from google_audio import translate_text
+                            translation_result = translate_text(source_transcript, target='tl', source=language,
+                                progress=lambda p, m: engine._tell(progress, 30 + p * .08, m), cancel=cancel)
+                            transcript = translation_result['text']
+                            source_language = translation_result['source_language']
+                            translation_provider = translation_result['provider']
+                            warnings.extend(translation_result.get('warnings', []))
+                        else:
+                            transcript = source_transcript
                     voice_result = speech.synthesize_voice(transcript, folder,
-                        {'voice_id': options.get('voice_id') or speech.VOICE_ID, 'speed': 1.0},
+                        {'voice_id': 'google_tl' if market == 'ph' else (options.get('voice_id') or speech.VOICE_ID), 'speed': 1.0},
                         progress=lambda p, m: engine._tell(progress, 31 + p * .19, m), cancel=cancel)
                     voice_duration = voice_result['metrics']['audio']['duration_seconds']
-                    if voice_duration > duration * 1.35:
+                    if market == 'ph' and duration_policy == 'extend' and voice_duration > duration * 1.35:
+                        wanted = voice_duration / 1.2
+                        if wanted <= min(duration * 2, duration + 30, 1800):
+                            extension = max(0., wanted - duration)
+                            render_duration = duration + extension
+                            warnings.append(f'Đọc đủ lời Filipino: nối dài khung cuối {extension:.2f} giây, tổng {render_duration:.2f} giây; giữ nguyên thứ tự cảnh nguồn.')
+                    if voice_duration > render_duration * 1.35:
                         warnings.append('Lời AI dài quá mức căn tự nhiên; giữ tiếng nguồn để không cắt mất lời. Sửa ngắn kịch bản rồi dựng lại.')
                     else:
                         voice_path = voice_result['output']
                         narration_mode = 'ai'
+                        tts_provider = 'google_translate_tts' if market == 'ph' else 'piper'
                         warnings.append('Lời AI chưa được duyệt. Xem, nghe và đối chiếu kịch bản với nguồn trước khi xuất.')
                         warnings.append('Giọng mới đọc liên tục từ đầu video, chưa đồng bộ môi hoặc từng câu theo thời điểm gốc.')
                 except (FileNotFoundError, RuntimeError, ValueError) as exc:
                     warnings.append('Chưa tạo được giọng phù hợp; giữ tiếng nguồn. ' + str(exc).splitlines()[0][:250])
 
+        if market == 'ph':
+            warnings.append('Thị trường Philippines: kiểm tra bản dịch và giọng Filipino trước khi xuất; dịch/tạo giọng gửi văn bản tới Google, không gửi video hoặc âm thanh nguồn.')
+            if narration_mode != 'ai':
+                warnings.append('Chưa tạo được giọng Filipino cho bản này; tiếng nguồn còn được giữ, không xem là bản Philippines đã hoàn tất.')
         engine._cancel(cancel)
         transcript_path = folder / 'transcript.txt'
         transcript_path.write_text(transcript, encoding='utf-8')
+        source_text_path = folder / 'source_transcript.txt'
+        source_text_path.write_text(source_transcript, encoding='utf-8')
         background = folder / 'background.wav'
         background_info = _background(background, before, cancel)
         # Keep the bed below an uncertain/quiet original track.
@@ -160,7 +199,8 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
                   'speed': 1., 'volume': 1., 'fit': 'pad', 'mute': False,
                   'title': '', 'caption': '', 'strip_encoder_sei': True,
                   'voice_path': voice_path, 'voice_gain': 1., 'duck_original': True,
-                  'voice_fit': 'fit' if voice_path and voice_result['metrics']['audio']['duration_seconds'] > duration + .1 else 'pad',
+                  'voice_fit': 'fit' if voice_path and voice_result['metrics']['audio']['duration_seconds'] > render_duration + .1 else 'pad',
+                  'extend_last_frame': extension,
                   'source_audio_gain': 0. if voice_path else 1.,
                   'audio_mix': [{'path': str(background), 'gain': effective_gain, 'start': 0., 'loop': True,
                                  'fade_in': min(.5, duration / 4), 'fade_out': min(.8, duration / 3)}]}
@@ -178,9 +218,16 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
             Path(rendered[report_name]).unlink(missing_ok=True)
         rendered['metrics']['output_probe']['format']['filename'] = str(preview)
         draft = {'source': str(source), 'source_sha256': before, 'output_sha256': rendered['metrics']['output_sha256'],
-                 'preview_path': str(preview), 'duration': duration, 'transcript': transcript,
+                 'preview_path': str(preview), 'duration': render_duration, 'transcript': transcript,
+                 'market': market, 'source_transcript': source_transcript,
+                 'source_language': source_language, 'target_language': target_language,
+                 'tts_provider': tts_provider, 'translation_provider': translation_provider,
+                 'translation_metrics': translation_result.get('metrics', {}) if translation_result else {'network_used': False, 'review_required': market == 'ph'},
+                 'translation_review_required': market == 'ph',
+                 'source_duration': duration, 'output_duration': render_duration, 'extension_seconds': extension,
+                 'duration_policy': duration_policy,
                  'script_origin': script_origin, 'narration_mode': narration_mode, 'voice_path': voice_path,
-                 'warnings': warnings, 'content_review_required': narration_mode == 'ai',
+                 'warnings': warnings, 'content_review_required': narration_mode == 'ai' or market == 'ph',
                  'recipe': recipe, 'background': background_info,
                  'asr_metrics': asr.get('metrics', {}) if asr else {},
                  'asr_profile': asr_profile, 'preprocess': preprocess, 'language': language,
@@ -189,16 +236,17 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
         result = {'kind': 'auto_preview', 'source': str(source), 'output': str(preview), 'draft': draft,
                   'summary': {'Kết quả': 'Bản xem trước, chưa xuất chính thức', 'Lời đọc': 'Giọng AI cần kiểm tra' if voice_path else 'Giữ tiếng nguồn',
                               'Bố cục': 'Giữ đủ hình trên nền mờ', 'Nhạc nền': 'Hợp âm tổng hợp cục bộ, mức nhỏ',
-                              'Thời lượng giây': round(duration, 3), 'Nguồn': 'Giữ nguyên SHA-256',
+                              'Thời lượng giây': round(render_duration, 3), 'Thời lượng nguồn giây': round(duration, 3),
+                              'Nối khung cuối giây': round(extension, 3), 'Thị trường': market.upper(), 'Nguồn': 'Giữ nguyên SHA-256',
                               'Cần chú ý': '\n'.join(warnings) or 'Xem lại trước khi xuất'},
                   'metrics': {'source_unchanged': True, 'source_sha256': before,
                               'output_sha256': draft['output_sha256'], 'render': rendered['metrics'],
                               'background': background_info, 'narration_mode': narration_mode,
-                              'content_review_required': narration_mode == 'ai',
+                 'content_review_required': narration_mode == 'ai' or market == 'ph',
                               'elapsed_seconds': round(time.monotonic() - started, 3),
                               'limitations': ['ASR không chứng minh lời đúng. Người dùng cần kiểm tra nội dung bản xem trước.',
                                               'Giữ thứ tự và thời lượng hình ảnh; không đồng bộ môi khi thay giọng.']},
-                  'artifacts': [str(preview), str(transcript_path), str(background)]}
+                  'artifacts': [str(preview), str(transcript_path), str(source_text_path), str(background)]}
         engine._tell(progress, 97, 'Đang lưu bản xem trước và thông tin kiểm tra...')
         result = engine._report(folder, result, 'Bản xem trước tự động - chưa xuất chính thức')
         engine._cancel(cancel)

@@ -13,6 +13,9 @@
 !/requirements-speech-build.txt
 !/app.py
 !/autoedit.py
+!/google_audio.py
+!/test_google_audio.py
+!/test_ph_duration.py
 !/draft_export.py
 !/engine.py
 !/icons.py
@@ -26,6 +29,7 @@
 !/make_assets.py
 !/make_icons.py
 !/package_release.py
+!/package_update.py
 !/runtime_download.py
 !/test_audio_mix.py
 !/test_auto_controller.py

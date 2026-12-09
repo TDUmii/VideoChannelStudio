@@ -69,6 +69,7 @@ class Controller(QObject):
     comparison_ready = Signal(dict)
     transcription_ready = Signal(dict)
     voice_ready = Signal(dict)
+    translation_ready = Signal(dict)
     drafts_changed = Signal(list)
     notice = Signal(str, str)
     settings_changed = Signal(dict)
@@ -168,6 +169,12 @@ class Controller(QObject):
         if kind == 'voice':
             from speech import synthesize_voice
             return synthesize_voice(spec['text'], spec['output_dir'], options=spec['options'], progress=progress, cancel=cancel)
+        if kind == 'translation':
+            from google_audio import translate_text
+            result = translate_text(spec['text'], source=spec['options'].get('source_language', 'auto'),
+                                    target=spec['options'].get('target_language', 'tl'), progress=progress, cancel=cancel)
+            return {**result, 'kind': 'translation', 'source': 'Văn bản nguồn do người dùng chọn', 'output': '',
+                    'summary': {'Kết quả': 'Bản dịch Filipino cần kiểm tra trước khi tạo giọng', 'Xử lý': 'Google Translate online, chỉ văn bản'}}
         if kind == 'auto_preview':
             from autoedit import prepare_preview
             return prepare_preview(spec['path'], spec['output_dir'], options=spec['options'], progress=progress, cancel=cancel)
@@ -230,10 +237,13 @@ class Controller(QObject):
                     details = result['draft']
                     draft.update({k: details[k] for k in ('source_sha256', 'transcript', 'narration_mode', 'warnings', 'content_review_required', 'recipe',
                                   'asr_metrics', 'script_origin', 'voice_metrics', 'duration', 'voice_path', 'asr_profile', 'preprocess', 'language') if k in details})
+                    draft.update({k: details[k] for k in ('market', 'source_transcript', 'source_language', 'target_language',
+                                  'tts_provider', 'translation_provider', 'translation_metrics', 'translation_review_required') if k in details})
+                    draft.update({k: details[k] for k in ('source_duration', 'output_duration', 'extension_seconds', 'duration_policy') if k in details})
                     draft.update(status='ready', preview_path=result['output'],
                                  preview_sha256=details.get('output_sha256') or details.get('preview_sha256') or result['metrics']['output_sha256'],
                                  report_html=result.get('report_html', ''), message='Bản xem trước đã sẵn sàng.')
-                    draft['content_review_required'] = details.get('narration_mode') == 'ai' or bool(details.get('content_review_required'))
+                    draft['content_review_required'] = draft.get('market') == 'ph' or details.get('narration_mode') == 'ai' or bool(details.get('content_review_required'))
                 else:
                     draft.update(status='exported', output=result['output'], message='Đã xuất đúng bản xem trước.')
                 self._save_draft(draft)
@@ -263,6 +273,8 @@ class Controller(QObject):
                 self.transcription_ready.emit({**result, 'job_id': ident})
             if job['kind'] == 'voice' and not self._closing:
                 self.voice_ready.emit({**result, 'job_id': ident})
+            if job['kind'] == 'translation' and not self._closing:
+                self.translation_ready.emit({**result, 'job_id': ident})
         self.store.put('jobs', job)
         if not self._closing:
             self.job_changed.emit(dict(job))
@@ -678,6 +690,15 @@ class Controller(QObject):
         return self._queue_spec('voice', 'Tạo giọng AI từ lời đã kiểm tra',
             {'text': text, 'output_dir': output, 'options': dict(options or {})}, source='Lời đọc do người dùng kiểm tra')
 
+    def translate_script(self, text, options=None):
+        text = str(text).strip()
+        options = dict(options or {})
+        if not 1 <= len(text) <= 5000 or options.get('target_language', 'tl') != 'tl' or options.get('source_language', 'auto') not in ('vi', 'en', 'tl', 'auto'):
+            self.notice.emit('warning', 'Chọn lời nguồn hợp lệ để dịch sang Filipino, tối đa 5.000 ký tự.')
+            return None
+        return self._queue_spec('translation', 'Dịch lời sang Filipino bằng Google',
+                                {'text': text, 'options': options}, source='Văn bản nguồn do người dùng chọn')
+
     def _save_draft(self, draft):
         self.drafts[draft['id']] = draft
         self.store.put('drafts', draft)
@@ -726,22 +747,43 @@ class Controller(QObject):
         self._save_draft(draft)
         return ident
 
-    def _auto_options(self, options=None, allow_script=False):
+    def _auto_options(self, options=None, allow_script=False, default_market='ph'):
         options = dict(options or {})
-        allowed = {'use_ai', 'background_gain', 'asr_profile', 'preprocess', 'language'}
+        allowed = {'use_ai', 'background_gain', 'asr_profile', 'preprocess', 'language', 'market', 'duration_policy'}
         if allow_script:
             allowed.add('transcript_override')
+            allowed.add('source_transcript_override')
         if any(k not in allowed for k in options):
             raise ValueError('Tùy chọn tự động không hợp lệ. Sửa lời riêng trong từng bản xem trước.')
-        canonical = {'use_ai': True, 'background_gain': .12, 'asr_profile': 'accurate', 'preprocess': True, 'language': 'vi', **options}
+        market = options.get('market', default_market)
+        canonical = {'use_ai': True, 'background_gain': .12, 'asr_profile': 'accurate', 'preprocess': True,
+                     'market': market, 'language': 'auto' if market == 'ph' else 'vi',
+                     'duration_policy': 'extend' if market == 'ph' else 'keep', **options}
         if not isinstance(canonical['use_ai'], bool) or not isinstance(canonical['preprocess'], bool):
             raise ValueError('Giọng AI và xử lý âm thanh phải là bật hoặc tắt.')
-        if canonical['asr_profile'] not in ('accurate', 'fast') or canonical['language'] not in ('vi', 'auto'):
+        if market not in ('ph', 'vn') or canonical['duration_policy'] not in ('extend', 'keep') or canonical['asr_profile'] not in ('accurate', 'fast') or canonical['language'] not in ('vi', 'en', 'tl', 'auto'):
             raise ValueError('Chọn chế độ nhận lời và ngôn ngữ hợp lệ.')
         canonical['background_gain'] = self._finite_number(canonical['background_gain'], 'Âm lượng nền tự động', 0, .5)
-        if 'transcript_override' in canonical and (not isinstance(canonical['transcript_override'], str) or len(canonical['transcript_override']) > 5000):
-            raise ValueError('Lời đọc riêng tối đa 5.000 ký tự.')
+        for key in ('transcript_override', 'source_transcript_override'):
+            if key in canonical and (not isinstance(canonical[key], str) or len(canonical[key]) > 5000):
+                raise ValueError('Lời đọc riêng tối đa 5.000 ký tự.')
         return canonical
+
+    def _existing_auto_options(self, draft, changes=None):
+        old = dict(draft.get('options', {}))
+        old_market = old.get('market', draft.get('market', 'vn'))
+        old['market'] = old_market
+        changes = dict(changes or {})
+        new_market = changes.get('market', old_market)
+        if new_market != old_market:
+            corrected_source = old.pop('transcript_override', None)
+            old.pop('source_transcript_override', None)
+            old['language'] = 'auto' if new_market == 'ph' else 'vi'
+            old['duration_policy'] = 'extend' if new_market == 'ph' else 'keep'
+            if old_market == 'vn' and new_market == 'ph' and corrected_source:
+                old['source_transcript_override'] = corrected_source
+                old['language'] = 'vi'
+        return self._auto_options({**old, **changes}, allow_script=True, default_market=old_market)
 
     def _draft_selection(self, ids, eligible=None, max_count=100):
         selected = [d['id'] for d in self.drafts.values() if eligible is None or eligible(d)] if ids is None else list(dict.fromkeys(ids))
@@ -763,7 +805,8 @@ class Controller(QObject):
             with self._batch_drafts():
                 return [self._queue_auto_draft({'id': uuid.uuid4().hex, 'source_id': item['id'],
                             'source': item['path'], 'name': item['name'], 'created_at': now(),
-                            'transcript': '', 'narration_mode': 'original', 'warnings': [], 'content_review_required': False}, options)
+                            'transcript': '', 'market': options['market'], 'narration_mode': 'original', 'warnings': [],
+                            'content_review_required': options['market'] == 'ph'}, options)
                         for item in items]
         except (ValueError, TypeError, OSError) as exc:
             self.notice.emit('error', str(exc))
@@ -779,7 +822,13 @@ class Controller(QObject):
             text = str(text).strip()
             if len(text) > 5000:
                 raise ValueError('Lời đọc tối đa 5.000 ký tự.')
-            options = self._auto_options({**draft.get('options', {}), 'transcript_override': text, 'use_ai': True}, allow_script=True)
+            options = self._existing_auto_options(draft)
+            options.update(transcript_override=text, use_ai=True)
+            if options['market'] == 'ph':
+                options['source_transcript_override'] = draft.get('source_transcript', options.get('source_transcript_override', ''))
+                if draft.get('source_language') in ('vi', 'en', 'tl'):
+                    options['language'] = draft['source_language']
+            options = self._auto_options(options, allow_script=True)
             old = self.jobs.get(draft.get('generating_job_id'))
             if old and old['status'] in ('queued', 'running'):
                 self.cancel_job(old['id'])
@@ -800,7 +849,7 @@ class Controller(QObject):
                     raise ValueError('Một nguồn đã di chuyển. Thêm lại video trước khi dựng lại.')
                 if any(j.get('draft_id') == ident and j['kind'] == 'auto_export' and j['status'] in ('queued', 'running') for j in self.jobs.values()):
                     raise ValueError('Một bản đang xuất. Chờ xuất xong trước khi dựng lại.')
-                plans.append((dict(draft), self._auto_options({**draft.get('options', {}), **changes}, allow_script=True)))
+                plans.append((dict(draft), self._existing_auto_options(draft, changes)))
             queued = []
             with self._batch_drafts():
                 for draft, configured in plans:
@@ -916,7 +965,7 @@ class Controller(QObject):
                 if old['kind'] == 'auto_preview':
                     if draft.get('generating_job_id') != ident:
                         raise ValueError('Tác vụ này đã được thay bằng lần dựng mới.')
-                    return self._queue_auto_draft(draft, self._auto_options(draft.get('options', {}), allow_script=True))
+                    return self._queue_auto_draft(draft, self._existing_auto_options(draft))
                 if draft.get('export_job_id') != ident:
                     raise ValueError('Tác vụ xuất này đã được thay bằng lần xuất mới.')
                 draft.update(status='ready')
@@ -930,10 +979,11 @@ class Controller(QObject):
             required = {'import': ('item',), 'analysis': ('path', 'output_dir', 'deep'),
                         'clean': ('path', 'output_dir', 'options'), 'render': ('segments', 'output_dir', 'recipe'),
                         'comparison': ('a', 'b', 'output_dir', 'options'),
-                        'transcription': ('path', 'output_dir', 'options'), 'voice': ('text', 'output_dir', 'options')}
+                        'transcription': ('path', 'output_dir', 'options'), 'voice': ('text', 'output_dir', 'options'),
+                        'translation': ('text', 'options')}
             if kind not in required or any(key not in spec for key in required[kind]):
                 raise ValueError('Cấu hình tác vụ lưu chưa đầy đủ. Tạo tác vụ mới từ thư viện.')
-            if kind in ('clean', 'comparison', 'transcription', 'voice') and not isinstance(spec['options'], dict):
+            if kind in ('clean', 'comparison', 'transcription', 'voice', 'translation') and not isinstance(spec['options'], dict):
                 raise ValueError('Tùy chọn tác vụ lưu không hợp lệ. Tạo tác vụ mới.')
             if kind == 'analysis' and not isinstance(spec['deep'], bool):
                 raise ValueError('Tùy chọn phân tích lưu không hợp lệ. Tạo tác vụ mới.')
@@ -948,7 +998,7 @@ class Controller(QObject):
                 paths = [item['path']]
             elif kind in ('analysis', 'clean', 'transcription'):
                 paths = [spec['path']]
-            elif kind == 'voice':
+            elif kind in ('voice', 'translation'):
                 if not isinstance(spec['text'], str) or not 1 <= len(spec['text'].strip()) <= 5000:
                     raise ValueError('Lời đọc lưu không hợp lệ. Nhập lại nội dung.')
                 paths = []
@@ -972,7 +1022,7 @@ class Controller(QObject):
                 self.library[item['id']] = item
                 self.store.put('library', item)
                 self.library_changed.emit(list(self.library.values()))
-            else:
+            elif kind != 'translation':
                 Path(spec['output_dir']).mkdir(parents=True, exist_ok=True)
             extra = {key: old[key] for key in ('item_id', 'source', 'channel_id', 'auto_compare', 'batch', 'workflow') if key in old}
             return self._queue_spec(kind, 'Thử lại: ' + old['label'], spec, retry_of=ident, **extra)

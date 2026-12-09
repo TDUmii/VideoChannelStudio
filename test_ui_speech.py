@@ -9,10 +9,10 @@ from ui import MainWindow
 class Fake(QObject):
     library_changed=Signal(list);job_changed=Signal(dict);history_changed=Signal(list);channels_changed=Signal(list)
     analysis_ready=Signal(dict);comparison_ready=Signal(dict);notice=Signal(str,str);settings_changed=Signal(dict)
-    transcription_ready=Signal(dict);voice_ready=Signal(dict)
+    transcription_ready=Signal(dict);voice_ready=Signal(dict);translation_ready=Signal(dict)
     def __init__(self):super().__init__();self.calls=[];self.job_number=0
     def get_state(self):
-        return {'version':'1.3.0','library':[{'id':'sample','path':str(ROOT/'tests_output'/'sample.mp4'),'name':'Video mẫu kiểm thử.mp4','size':1000000,'duration':13.44,'width':540,'height':960,'fps':25,'video_codec':'h264','audio_codec':'aac'}],
+        return {'version':'1.6.0','library':[{'id':'sample','path':str(ROOT/'tests_output'/'sample.mp4'),'name':'Video mẫu kiểm thử.mp4','size':1000000,'duration':13.44,'width':540,'height':960,'fps':25,'video_codec':'h264','audio_codec':'aac'}],
           'channels':[{'id':'channel-a','name':'Kênh A (mẫu kiểm thử)','recipe':{},'points':0,'point_limit':15},{'id':'channel-b','name':'Kênh B (mẫu kiểm thử)','recipe':{},'points':0,'point_limit':15}],
           'jobs':[],'history':[],'settings':{'output_dir':str(ROOT/'Exports')},'point_events':[],
           'tool_status':{'ffmpeg':{'available':True},'ffprobe':{'available':True}},
@@ -20,6 +20,7 @@ class Fake(QObject):
     def rework_downloads(self,*args):self.calls.append(('rework',args));return ['job1']
     def transcribe(self,*args):self.calls.append(('transcribe',args));self.job_number+=1;return [f'transcribe{self.job_number}']
     def synthesize(self,*args):self.calls.append(('synthesize',args));self.job_number+=1;return f'voice{self.job_number}'
+    def translate_script(self,*args):self.calls.append(('translate',args));self.job_number+=1;return f'translate{self.job_number}'
     def open_path(self,*args):self.calls.append(('open',args))
     def __getattr__(self,name):
         if name.startswith('_'):raise AttributeError(name)
@@ -27,7 +28,7 @@ class Fake(QObject):
 
 qt=QApplication([]);qt.setStyle('Fusion')
 c=Fake();w=MainWindow(c);w.show()
-out=ROOT/'tests_output'/'v1_3_ui'
+out=ROOT/'tests_output'/'v1_6_ui'/'manual'
 out.mkdir(parents=True,exist_ok=True)
 def pump():
     for _ in range(4):qt.processEvents();time.sleep(.03)
@@ -117,6 +118,42 @@ assert script.toPlainText()!='Bản cũ'
 c.transcription_ready.emit({'job_id':latest,'transcript':'Bản mới để duyệt'})
 assert script.toPlainText()=='Bản mới để duyệt'
 current.reject()
+w.speech_status['voices'].append({'id':'google_tl','name':'Google Filipino / Tagalog (online)','language':'tl','provider':'google_translate_tts','online':True})
+ph=w._make_rework_dialog(['sample']);ph.show();pump()
+ph.findChild(QTabWidget,'reworkSteps').setCurrentIndex(1)
+assert ph.findChild(QComboBox,'reworkVoiceCombo').currentData()=='google_tl'
+ph.findChild(QPushButton,'transcribeButton').click()
+c.transcription_ready.emit({'job_id':next(iter(ph._speech['transcribe_jobs'])),'transcript':'Điện thoại mẫu, giá 123.'})
+assert ph.findChild(QPlainTextEdit,'reworkSourceTranscript').toPlainText()=='Điện thoại mẫu, giá 123.'
+target=ph.findChild(QPlainTextEdit,'reworkTranscript')
+assert target.toPlainText()==''
+ph.findChild(QPushButton,'translateFilipinoButton').click()
+assert c.calls[-1]==('translate',('Điện thoại mẫu, giá 123.',{'source_language':'auto','target_language':'tl'}))
+translation=ph._speech['translation_job']
+c.translation_ready.emit({'job_id':'unrelated','text':'Must not apply'})
+assert not target.toPlainText()
+c.translation_ready.emit({'job_id':translation,'text':'Halimbawang telepono, presyo 123.'})
+assert target.toPlainText()=='Halimbawang telepono, presyo 123.'
+ph.findChild(QPushButton,'synthesizeButton').click()
+assert c.calls[-1]==('synthesize',(target.toPlainText(),{'voice_id':'google_tl','speed':1.0}))
+ph.findChild(QPushButton,'translateFilipinoButton').click()
+pending=ph._speech['translation_job'];target.appendPlainText('Sariling pagwawasto.')
+c.translation_ready.emit({'job_id':pending,'text':'Must not replace edited translation'})
+assert 'Sariling pagwawasto.' in target.toPlainText()
+source=ph.findChild(QPlainTextEdit,'reworkSourceTranscript')
+ph.findChild(QPushButton,'translateFilipinoButton').click()
+pending=ph._speech['translation_job']
+source.setPlainText('Nguồn đã sửa: giá 124.')
+c.translation_ready.emit({'job_id':pending,'text':'Must not replace after source changed'})
+assert target.toPlainText()!='Must not replace after source changed'
+before=len(c.calls);ph.findChild(QPushButton,'synthesizeButton').click();assert len(c.calls)==before
+ph.findChild(QPushButton,'translateFilipinoButton').click()
+c.translation_ready.emit({'job_id':ph._speech['translation_job'],'text':'Bagong presyo: 124.'})
+assert target.toPlainText()=='Bagong presyo: 124.'
+ph.findChild(QPushButton,'synthesizeButton').click()
+assert c.calls[-1]==('synthesize',('Bagong presyo: 124.',{'voice_id':'google_tl','speed':1.0}))
+ph.resize(700,650);pump();ph.grab().save(str(out/'filipino_manual_minimum.png'))
+ph.reject()
 with tempfile.TemporaryDirectory(prefix='vcs-ui-history-') as temp:
     output=Path(temp)/'synthetic.mp4'
     output.write_bytes(b'UI fixture only, not playable media')
@@ -132,6 +169,6 @@ with tempfile.TemporaryDirectory(prefix='vcs-ui-history-') as temp:
     assert not w.import_output_button.isEnabled()
     count=len(c.calls);w._import_history_output();assert len(c.calls)==count
 w.close()
-verification={'pass':True,'fixture':'synthetic, labelled in UI','icons':True,'three_step_flow':True,'speech_callbacks':True,'speech_job_scope':True,'speech_preserves_edits':True,'stale_voice_not_attached':True,'history_import_video_only':True,'voice_ducks_source':True,'mix_validation_and_options':True,'minimum_dialog':'700x650','screenshots':[p.name for p in out.glob('*.png')]}
+verification={'pass':True,'fixture':'synthetic, labelled in UI','icons':True,'three_step_flow':True,'speech_callbacks':True,'speech_job_scope':True,'speech_preserves_edits':True,'stale_voice_not_attached':True,'history_import_video_only':True,'voice_ducks_source':True,'mix_validation_and_options':True,'filipino_manual_translation_and_voice':True,'translation_job_scope_and_edits':True,'minimum_dialog':'700x650','screenshots':[p.name for p in out.glob('*.png')]}
 (out/'ui_verification.json').write_text(json.dumps(verification,ensure_ascii=False,indent=2),encoding='utf-8')
 print(json.dumps(verification,ensure_ascii=True))

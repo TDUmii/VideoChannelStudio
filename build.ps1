@@ -16,7 +16,7 @@ $taskAssets = Join-Path $PSScriptRoot 'assets'
 $taskVersion = (python -c 'from version import VERSION; print(VERSION)').Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Cannot read app version.' }
 $taskDist = Join-Path $PSScriptRoot ('release\' + $taskVersion)
-python -c "from speech import speech_status; s=speech_status(); assert s['asr_available'] and s['tts_available'] and any(p['id']=='accurate' and p['available'] for p in s['asr']['profiles']), 'Accurate offline speech runtime is incomplete'"
+python -c "from speech import speech_status; s=speech_status(); assert s['asr_available'] and s['tts']['offline_available'] and any(p['id']=='accurate' and p['available'] for p in s['asr']['profiles']), 'Accurate offline speech runtime is incomplete'"
 if ($LASTEXITCODE -ne 0) { throw 'Offline speech runtime preflight failed.' }
 python make_assets.py
 if ($LASTEXITCODE -ne 0) { throw 'Control icon generation failed.' }

@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import speech
 
-@unittest.skipUnless(speech.speech_status()['tts_available'] and speech.speech_status()['asr_available'], 'Offline speech resources not installed')
+@unittest.skipUnless(speech.speech_status()['tts']['offline_available'] and speech.speech_status()['asr_available'], 'Offline speech resources not installed')
 class OfflineSpeechTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -161,9 +161,10 @@ class OfflineSpeechTests(unittest.TestCase):
     def test_unavailable_runtime_inventory_is_safe(self):
         with patch.dict('os.environ', {'VCS_SPEECH_RUNTIME': str(self.root / 'missing')}):
             status = speech.speech_status()
-            self.assertFalse(status['tts_available'])
+            self.assertFalse(status['tts']['offline_available'])
+            self.assertTrue(status['tts']['online_available'])
             self.assertFalse(status['asr_available'])
-            self.assertEqual(status['voices'], [])
+            self.assertEqual([v['id'] for v in status['voices']], ['google_tl'])
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

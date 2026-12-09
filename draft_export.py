@@ -38,6 +38,10 @@ def export_preview(draft, output_dir, progress=None, cancel=None):
                               'output_sha256': expected, 'exact_preview_copy': True,
                               'narration_mode': draft.get('narration_mode'),
                               'transcript': draft.get('transcript', ''), 'warnings': draft.get('warnings', []),
+                              'market': draft.get('market', 'vn'), 'source_transcript': draft.get('source_transcript', ''),
+                              'source_language': draft.get('source_language', ''), 'target_language': draft.get('target_language', ''),
+                              'tts_provider': draft.get('tts_provider', ''), 'translation_provider': draft.get('translation_provider', ''),
+                              'translation_review_required': bool(draft.get('translation_review_required')),
                               'content_review_confirmed': bool(draft.get('content_review_confirmed'))},
                   'artifacts': [str(output)]}
         result = _report(folder, result, 'Xuất bản dựng tự động đã xem trước')

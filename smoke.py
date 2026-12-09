@@ -28,6 +28,9 @@ class AcceptanceCheck(QObject):
         self.transcription_completed = False
         self.enhanced_asr_verified = False
         self.production_controls_verified = False
+        self.filipino_translation_verified = False
+        self.google_voice_verified = False
+        self.ph_preview_extended = False
         self.auto_draft_ids = []
         self.auto_export_ids = []
         self.auto_preview_frame = False
@@ -88,6 +91,9 @@ class AcceptanceCheck(QObject):
                   'auto_review_gate': self.auto_review_gate,
                   'enhanced_asr_verified': self.enhanced_asr_verified,
                   'production_controls_verified': self.production_controls_verified,
+                  'filipino_translation_verified': self.filipino_translation_verified,
+                  'google_voice_verified': self.google_voice_verified,
+                  'ph_preview_extended': self.ph_preview_extended,
                   'speech_runtime': self.controller.get_state()['speech_status'],
                   'export_import_count': len(self.controller.library) - len(self.original_ids),
                   'followup_comparison_count': sum(bool(j.get('parent_job_id')) and j['kind'] == 'comparison' for j in jobs),
@@ -164,6 +170,7 @@ class AcceptanceCheck(QObject):
                 comparisons = [j for j in c.jobs.values() if j['kind'] == 'comparison']
                 assert len(comparisons) >= 5, 'Automatic output comparisons missing.'
                 w.nav.setCurrentRow(0)
+                w.library_market.setCurrentIndex(w.library_market.findData('vn'))
                 dialog = w._make_rework_dialog([self.original_ids[1]])
                 self.dialog = dialog
                 dialog.show()
@@ -216,6 +223,7 @@ class AcceptanceCheck(QObject):
                 w.grab().save(str(self.target.parent / 'packaged_queue.png'))
                 self.auto_library_count = len(c.library)
                 w.nav.setCurrentRow(0)
+                w.library_market.setCurrentIndex(w.library_market.findData('ph'))
                 w.library_table.clearSelection()
                 for row in range(w.library_table.rowCount()):
                     if w.library_table.item(row, 0).data(Qt.UserRole) in self.original_ids:
@@ -236,6 +244,11 @@ class AcceptanceCheck(QObject):
                     assert processing['processed_audio']['rms_dbfs'] > processing['raw_audio']['rms_dbfs'] + 6
                     assert processing['processed_audio']['peak_amplitude'] < 1
                 assert next(d for d in drafts if d['source_id'] == self.original_ids[1])['narration_mode'] == 'ai'
+                assert all(d['market'] == 'ph' and d['target_language'] == 'tl' and d['source_transcript'] and d['transcript'] != d['source_transcript'] for d in drafts)
+                assert all(d['tts_provider'] == 'google_translate_tts' and d['translation_review_required'] for d in drafts)
+                self.filipino_translation_verified = True
+                self.google_voice_verified = True
+                self.ph_preview_extended = any(d.get('extension_seconds', 0) > 0 for d in drafts)
                 self.enhanced_asr_verified = True
                 assert w.library_asr_profile.currentData() == 'accurate' and w.library_preprocess.isChecked()
                 assert hasattr(w, 'auto_retry_button') and hasattr(w, 'auto_cancel_button') and hasattr(w, 'auto_reprocess_button')
@@ -245,7 +258,7 @@ class AcceptanceCheck(QObject):
                 assert all(c.store.directory in Path(d['preview_path']).parents for d in drafts)
                 self.auto_other_snapshot = {key: drafts[1].get(key) for key in ('id', 'transcript', 'preview_path', 'revision')}
                 self.choose_auto(drafts[0]['id'])
-                w.auto_transcript.setPlainText('Quan sát thiết kế và thao tác trên điện thoại.')
+                w.auto_transcript.setPlainText('Panoorin ang disenyo at paggamit ng telepono.')
                 assert not w.auto_export_button.isEnabled(), 'Changed text must block exporting the old preview.'
                 w.auto_regenerate_button.click()
                 self.phase = 11
