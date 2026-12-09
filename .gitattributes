@@ -1,0 +1,11 @@
+* text=auto
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.html text eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary
+# Keep upstream license texts byte-for-byte, including their whitespace.
+speech_runtime/licenses/*.txt -whitespace

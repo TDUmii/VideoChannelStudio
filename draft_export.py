@@ -1,0 +1,52 @@
+"""Commit the exact reviewed preview, without reencoding or modifying sources."""
+from pathlib import Path
+import hashlib
+
+from engine import _cancel, _report, _sha, _source, _tell, _workspace
+
+
+def export_preview(draft, output_dir, progress=None, cancel=None):
+    source = _source(draft['source'])
+    preview = _source(draft['preview_path'])
+    expected = draft['preview_sha256']
+    if not expected or _sha(source, cancel) != draft['source_sha256']:
+        raise ValueError('Nguồn đã thay đổi sau khi dựng xem trước. Hãy dựng lại rồi kiểm tra nội dung.')
+    folder = _workspace(output_dir, 'auto_export', source.stem)
+    partial, output = folder / 'video.partial.mp4', folder / 'video_export.mp4'
+    committed = False
+    try:
+        digest = hashlib.sha256()
+        size = preview.stat().st_size
+        copied = 0
+        with preview.open('rb') as src, partial.open('xb') as dst:
+            while chunk := src.read(1024 * 1024):
+                _cancel(cancel)
+                dst.write(chunk)
+                digest.update(chunk)
+                copied += len(chunk)
+                _tell(progress, min(90, 90 * copied / max(1, size)), 'Đang lưu đúng bản đã xem trước...')
+        if digest.hexdigest() != expected:
+            raise ValueError('Tệp xem trước đã thay đổi. Hãy dựng lại và kiểm tra bản mới.')
+        if _sha(source, cancel) != draft['source_sha256']:
+            raise ValueError('Nguồn thay đổi trong lúc xuất. Bản xuất chưa được lưu.')
+        result = {'kind': 'auto_export', 'source': str(source), 'output': str(output),
+                  'summary': {'Kết quả': 'Đã lưu đúng hình và tiếng của bản xem trước',
+                              'Bản nguồn': 'Giữ nguyên', 'Mã hóa lại khi xuất': False,
+                              'Âm thanh': 'Giọng AI đã kiểm tra' if draft.get('narration_mode') == 'ai' else 'Giữ tiếng nguồn'},
+                  'metrics': {'draft_id': draft['id'], 'revision': draft['revision'],
+                              'source_sha256': draft['source_sha256'], 'preview_sha256': expected,
+                              'output_sha256': expected, 'exact_preview_copy': True,
+                              'narration_mode': draft.get('narration_mode'),
+                              'transcript': draft.get('transcript', ''), 'warnings': draft.get('warnings', []),
+                              'content_review_confirmed': bool(draft.get('content_review_confirmed'))},
+                  'artifacts': [str(output)]}
+        result = _report(folder, result, 'Xuất bản dựng tự động đã xem trước')
+        _cancel(cancel)
+        partial.replace(output)
+        committed = True
+        return result
+    finally:
+        partial.unlink(missing_ok=True)
+        if not committed:
+            for name in ('report.json', 'report.html'):
+                (folder / name).unlink(missing_ok=True)

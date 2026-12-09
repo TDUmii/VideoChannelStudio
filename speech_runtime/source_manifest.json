@@ -1,0 +1,90 @@
+{
+  "piper_version": "1.9.0",
+  "asr": "FFmpeg whisper.cpp filter + OpenAI large-v3-turbo Q5_0 (accurate) / base multilingual (fast)",
+  "resources": [
+    {
+      "path": "models/ggml-base.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
+      "sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+      "bytes": 147951465
+    },
+    {
+      "path": "models/ggml-silero-v5.1.2.bin",
+      "url": "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin",
+      "sha256": "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf",
+      "bytes": 885098
+    },
+    {
+      "path": "voices/vi_VN-vais1000-medium.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/vi/vi_VN/vais1000/medium/vi_VN-vais1000-medium.onnx",
+      "sha256": "0567643f67b8329a46b3f0b549befc58e1e7e21ef558677768068d23a41d8471",
+      "bytes": 63221984
+    },
+    {
+      "path": "voices/vi_VN-vais1000-medium.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/vi/vi_VN/vais1000/medium/vi_VN-vais1000-medium.onnx.json",
+      "sha256": "19240ab1eb13e5eb9c7dd00f9d1de5db08ff88d591c5008cbd24f1a25f51e13a",
+      "bytes": 6197
+    },
+    {
+      "path": "licenses/vais1000_MODEL_CARD.txt",
+      "url": "https://huggingface.co/rhasspy/piper-voices/raw/main/vi/vi_VN/vais1000/medium/MODEL_CARD",
+      "sha256": "30ddb0c918c28fea1af865c7b2e0b23b77a938734e5db8e667dc50b3b80e9993",
+      "bytes": 538
+    },
+    {
+      "path": "licenses/PIPER_GPL3.txt",
+      "url": "https://raw.githubusercontent.com/OHF-Voice/piper1-gpl/v1.9.0/COPYING",
+      "sha256": "0ae0485a5bd37a63e63603596417e4eb0e653334fa6c7f932ca3a0e85d4af227",
+      "bytes": 35148
+    },
+    {
+      "path": "licenses/SILERO_MIT.txt",
+      "url": "https://raw.githubusercontent.com/snakers4/silero-vad/master/LICENSE",
+      "sha256": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b",
+      "bytes": 1075
+    },
+    {
+      "path": "licenses/WHISPER_MIT.txt",
+      "url": "https://raw.githubusercontent.com/openai/whisper/main/LICENSE",
+      "sha256": "b5d65a59060e68c4ff940e1eddfa6f94b2d68fdf58ed7f4dd57721c997e35e9d",
+      "bytes": 1063
+    },
+    {
+      "path": "licenses/piper-source-v1.9.0.zip",
+      "url": "https://codeload.github.com/OHF-Voice/piper1-gpl/zip/refs/tags/v1.9.0",
+      "sha256": "30e40b7d11f20dcb9d94d3ca4479619e34972762764c2733ee8803fd933abf8d",
+      "bytes": 25573953
+    },
+    {
+      "path": "licenses/espeak-ng-source-724808c.zip",
+      "url": "https://codeload.github.com/espeak-ng/espeak-ng/zip/724808c5a83f9ef95fdd0db886ba7ba537ff224a",
+      "sha256": "3c30f022b3fea48288978dd5074ef19ff0026a1358317bfa11019ce065010f35",
+      "bytes": 20365406
+    },
+    {
+      "path": "licenses/ESPEAK_GPL3.txt",
+      "url": "https://raw.githubusercontent.com/espeak-ng/espeak-ng/724808c5a83f9ef95fdd0db886ba7ba537ff224a/COPYING",
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+      "bytes": 35147
+    },
+    {
+      "path": "licenses/VOICE_CC_BY_4.txt",
+      "url": "https://creativecommons.org/licenses/by/4.0/legalcode.txt",
+      "sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411",
+      "bytes": 18657
+    },
+    {
+      "path": "downloads/piper_tts-1.9.0-cp39-abi3-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/6a/49/c4a5386fabe03fb47f7cd27adada5f1446a152debc435d38684f4b6a2101/piper_tts-1.9.0-cp39-abi3-win_amd64.whl",
+      "sha256": "58f34a4fb6e95f9a114edde28c3bce238e241e867ccebae0ac56f760f2e6d0f8",
+      "bytes": 34797469
+    },
+    {
+      "path": "models/ggml-large-v3-turbo-q5_0.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/fb5ed9369c26eaf08392504d8446da431e0fffb9/ggml-large-v3-turbo-q5_0.bin",
+      "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+      "bytes": 574041195
+    }
+  ]
+}

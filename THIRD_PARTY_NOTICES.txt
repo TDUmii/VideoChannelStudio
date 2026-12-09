@@ -1,0 +1,34 @@
+VideoChannel Studio 1.5.0
+
+This application uses Python, PySide6/Qt, NumPy, Pillow and FFmpeg/FFprobe.
+It runs locally; it is not affiliated with Shopee or Sea Group.
+
+Offline speech runtime is distributed as a separate process and model folder.
+See speech_runtime/THIRD_PARTY_NOTICES.txt, source_manifest.json and licenses
+for Piper 1.9.0, eSpeak NG, Vietnamese VAIS1000, Whisper large-v3-turbo/base, Silero VAD,
+dependency notices and bundled corresponding Piper/eSpeak source archives.
+The speech helper source and build script are included in speech_runtime.
+
+Python: Python Software Foundation License, https://www.python.org/psf/license/
+PySide6/Qt: LGPLv3/GPLv3 and applicable Qt module licenses.
+https://doc.qt.io/qtforpython-6/licenses.html
+https://www.qt.io/licensing/open-source-lgpl-obligations
+PySide6 source and releases: https://download.qt.io/official_releases/QtForPython/
+Qt source: https://download.qt.io/official_releases/qt/
+Qt libraries are shipped as replaceable DLLs in the portable _internal folder.
+NumPy: BSD 3-Clause License, https://numpy.org/doc/stable/license.html
+Pillow: HPND License, https://pillow.readthedocs.io/en/stable/about.html#license
+
+FFmpeg/FFprobe 9.0 full_build from Gyan.dev, GPL build.
+See FFMPEG_LICENSE.txt and the bundled runtime licenses.
+Build provider: https://www.gyan.dev/ffmpeg/builds/
+Exact FFmpeg source revision: https://github.com/FFmpeg/FFmpeg/commit/d32b387f2b
+See FFMPEG_BUILD_INFO.txt for the original provider configuration and source URL.
+Build configuration: run the bundled ffmpeg.exe -version.
+The supplied unmodified binaries and license may be redistributed under their
+applicable license; retain corresponding source and build information when
+redistributing the portable package.
+
+Application source files and build scripts are supplied alongside this release
+in the VideoChannelStudio project directory. Media and channel records are not
+included in the distributable archive.

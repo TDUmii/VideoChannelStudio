@@ -1,0 +1,137 @@
+# VideoChannel Studio
+
+Ứng dụng Windows tiếng Việt cho người quản lý nhiều kênh video. Bản 1.5.0 dùng Python/PySide6, FFmpeg và bộ giọng AI offline, không yêu cầu đăng nhập hoặc kết nối Shopee.
+
+[Tải bản Windows mới nhất](https://github.com/TDUmii/VideoChannelStudio/releases/latest) · [Mã nguồn](https://github.com/TDUmii/VideoChannelStudio) · [Lịch sử phát hành](https://github.com/TDUmii/VideoChannelStudio/releases)
+
+## Cập nhật ứng dụng
+
+Mở trang **Tải bản Windows mới nhất**, tải tệp `Windows-Portable.zip` rồi giải nén vào một thư mục mới. Đóng bản cũ và mở EXE trong thư mục vừa giải nén. Giữ toàn bộ `_internal` và `speech_runtime` đi kèm. Hồ sơ mặc định nằm trong `%LOCALAPPDATA%/VideoChannelStudio`, nên dùng bản mới với cùng profile sẽ giữ thư viện, kênh và lịch sử. Sao lưu `studio.db` trước khi nâng cấp hoặc hạ phiên bản. Ứng dụng hiện chưa tự tải hoặc tự cài bản cập nhật.
+
+Nếu làm việc với mã nguồn, clone repo một lần rồi dùng `git pull --ff-only` để nhận thay đổi tiếp theo. Các bản phát hành được gắn tag theo phiên bản.
+
+```powershell
+git clone https://github.com/TDUmii/VideoChannelStudio.git
+cd VideoChannelStudio
+python -m pip install -r requirements.txt
+```
+
+Repo chỉ chứa mã, icon, tài liệu và kiểm thử bằng dữ liệu tổng hợp. Video, âm thanh của người dùng, profile, lịch sử, báo cáo cục bộ và mô hình/runtime lớn không được đưa vào Git. Bản portable trong Releases chứa runtime offline, không chứa video hay dữ liệu kênh.
+
+## Mở bản portable
+
+Giải nén toàn bộ `release/VideoChannelStudio-1.5.0-Windows-Portable.zip`, mở `VideoChannelStudio/VideoChannelStudio.exe`. Giữ cả `_internal` và `speech_runtime` cạnh EXE. Máy dùng bản portable không cần cài Python hoặc FFmpeg. Bản chạy tại máy phát triển nằm ở `release/1.5.0/VideoChannelStudio/VideoChannelStudio.exe`; các bản trước được giữ riêng. Hướng dẫn sử dụng chi tiết nằm trong `HUONG_DAN.html`.
+
+## Nhận lời cho tiếng nhỏ và nhiễu
+
+Mặc định **Chính xác hơn** dùng Whisper large-v3-turbo Q5_0 đi kèm. **Nhanh** dùng mô hình base khi cần xử lý nhẹ hơn. Bật **Tự cân âm / lọc nhiễu** để app tạo riêng một bản âm thanh nhận lời: lọc nhiễu nhẹ, tăng âm có giới hạn và chống quá đỉnh. Tệp nguồn không bị thay đổi. Có thể chọn **Tiếng Việt** hoặc **Tự nhận ngôn ngữ**.
+
+Các thiết lập trong Thư viện và menu **Nhận lời** của trang tự động được đồng bộ. Chúng áp dụng cho lượt dựng mới hoặc **Dựng lại theo thiết lập**. Nếu thiếu mô hình chính xác, app báo cần bộ runtime đầy đủ; không âm thầm dùng base rồi gắn nhãn chính xác hơn. Trong từng bản, app hiển thị mức âm trước/sau thực tế và nút **Nghe tiếng đã xử lý** khi có WAV để đối chiếu với nguồn. Mức dBFS là độ lớn âm thanh, không phải xác suất nhận đúng lời.
+
+## Tự động dựng và xuất hàng loạt
+
+1. Thêm video vào **Thư viện**, chọn một hoặc nhiều dòng bằng Ctrl/Shift hoặc Ctrl+A, rồi bấm **Tự động dựng** một lần.
+2. App xếp một tác vụ cho mỗi video: nhận lời riêng, chọn bố cục giữ đủ khung trên nền mờ, thử giọng AI tiếng Việt và thêm nền âm thanh nhẹ do app tạo trên máy. Từng nguồn giữ nguyên thứ tự cảnh, thời lượng, kích thước và FPS.
+3. Mở **Dựng tự động** để chọn từng dòng, bấm **Phát** nghe và xem kết quả. **Xem nguồn** và **Xem bản dựng** cho phép đối chiếu. Bản dựng chỉ ở vùng xem trước, chưa trở thành bản xuất chính thức.
+4. Kiểm tra lời đọc. Nếu cần, sửa ô văn bản của đúng video rồi bấm **Tạo lại bản xem trước**. Mỗi nguồn có kịch bản riêng, không dùng lời của video đầu tiên cho cả nhóm. Dấu **Đã kiểm tra lời đọc và nội dung** chỉ có hiệu lực cho đúng phiên bản xem trước; sửa hoặc dựng lại sẽ yêu cầu kiểm tra lại.
+5. Chọn kênh, chọn nhiều dòng và bấm **Xuất bản đã chọn**, hoặc bấm **Xuất bản sẵn sàng đang hiện**. Các bản có giọng AI phải được kiểm tra trước. Bản đang sửa lời hoặc đang dựng chưa được xuất. Tệp xuất dùng đúng hình và tiếng của bản xem trước đã chọn.
+
+Nhận lời không bảo đảm đúng mọi câu. Khi nguồn không có lời rõ, âm nhỏ, bản nhận lời không phù hợp hoặc giọng mới không thể ghép vừa an toàn, app giữ tiếng nguồn và hiện lý do để tránh tự thêm lời sai. Bạn vẫn có thể nhập lời đúng rồi tạo lại. Chế độ tự động không chứng nhận độ chính xác của nội dung hoặc kết quả xét duyệt nền tảng. Hãy kiểm tra tên, con số và từ phủ định trước khi duyệt giọng AI.
+
+Dùng ô tìm kiếm và bộ lọc trạng thái để tập trung vào phần cần làm. Dòng thống kê đếm bản đang chờ/chạy, sẵn sàng, cần kiểm tra lời, lỗi/hủy và đã xuất. Trong menu **Tác vụ hàng loạt**:
+
+- **Chọn bản chưa xuất đang hiện** chọn các dòng phù hợp với bộ lọc.
+- **Dựng lại theo thiết lập** áp dụng mô hình, cân âm/lọc nhiễu và ngôn ngữ đang chọn; giữ lời đã sửa riêng của mỗi video. Phần lời đang sửa cần tạo lại trước.
+- **Thử lại bản lỗi** và **Dừng các bản chờ / đang chạy** dùng các dòng đã chọn; nếu chưa chọn, dùng các bản phù hợp đang hiện.
+- **Bỏ khỏi danh sách** bỏ dòng, giữ tệp nguồn và tệp xem trước trên máy.
+
+Các thao tác này không tác động video bị ẩn bởi tìm kiếm/bộ lọc. Thử lại và dựng lại nhận tối đa 100 bản mỗi lượt; khi còn bản chưa xếp, thông báo ghi rõ số còn lại để bạn xử lý lượt tiếp. Xuất các bản sẵn sàng đang hiện bỏ qua video đã xuất. Dùng **Trước / Tiếp** hoặc **Alt+Left / Alt+Right** để kiểm tra lần lượt; việc chuyển dòng không đánh dấu đã duyệt.
+
+Mỗi lượt chọn tối đa 100 video. Các bản xem trước nằm dưới thư mục profile `auto_previews` (mặc định `%LOCALAPPDATA%/VideoChannelStudio/auto_previews`); trạng thái được giữ để mở lại. Tiến độ, lỗi và hủy tác vụ nằm ở **Hàng đợi**. Mỗi video được xử lý độc lập; một nguồn lỗi không làm đổi lời của nguồn khác.
+
+## Chỉnh sửa thủ công trong ba bước
+
+Thêm video vào **Thư viện**, chọn video rồi bấm **Chỉnh sửa video**. Chọn kênh nhận bản xuất, sau đó dùng ba thẻ:
+
+1. **Hình ảnh**: chọn hình đầy đủ trên nền mờ, giữ hình gốc hoặc khung tiêu đề/chú thích. Mặc định là nền mờ và chất lượng cao. Phần hình chính vẫn đầy đủ, không tự đảo cảnh hoặc cắt mất nội dung. Tiêu đề và chú thích là tùy chọn.
+2. **Âm thanh**: giữ tiếng nguồn, thêm nhạc/hiệu ứng hoặc tạo lời đọc AI. Bấm **Chép lời từ video**, đọc và sửa bản nháp rồi bấm **Tạo giọng AI**. Dùng **Nghe thử** trước khi ghép. Có thể nhập kịch bản thủ công hoặc chọn tệp giọng đã có.
+3. **Xuất**: mặc định giữ kích thước và nhịp hình nguồn. Chỉ nhập mốc cắt khi cần. Bấm **Chỉnh sửa và xuất**, theo dõi hàng đợi và mở bản xuất để kiểm tra.
+
+Khi bật **Dùng giọng đọc này thay tiếng gốc**, âm lượng **toàn bộ** tiếng nguồn mặc định về 0, gồm cả giọng, nhạc và hiệu ứng trong nguồn. Đây không phải tách riêng giọng hát/lời nói. Bạn có thể tăng lại âm lượng tiếng gốc hoặc thêm nhạc riêng. Tối đa tám tệp nhạc/hiệu ứng có thể được trộn với âm lượng, thời điểm bắt đầu, lặp và tăng/giảm dần riêng. Chế độ giữ nhịp giọng báo lỗi nếu lời dài hơn video; chế độ vừa thời lượng có thể đổi nhịp đọc.
+
+Trong luồng **Chỉnh sửa video** thủ công, khi chọn nhiều nguồn, chép lời lấy từ video đầu tiên và cấu hình giọng/nhạc được dùng chung cho lượt xuất. Nếu mỗi video có lời khác nhau, chọn từng video để sửa và tạo giọng tương ứng. Bản chép lời có thể nghe sai, bỏ sót hoặc thêm từ, đặc biệt khi có nhạc hoặc tiếng ồn. Văn bản trong ô chỉnh sửa là nội dung sẽ được dùng để tạo giọng.
+
+## Chức năng
+
+- Thư viện nhiều video, kéo thả tệp hoặc thư mục, xem trước và thông tin codec.
+- Chế độ **Tự động dựng** tạo bản xem trước riêng cho từng nguồn, sửa/duyệt từng lời và xuất chọn nhiều bản hoặc tất cả bản sẵn sàng.
+- Luồng **Chỉnh sửa video** thủ công gồm ba thẻ Hình ảnh, Âm thanh, Xuất. Các công cụ phân tích, làm sạch và xuất theo hồ sơ được gom trong **Công cụ khác**. Icon của nút, thanh điều hướng và ứng dụng dùng hình vẽ Qt, kèm nhãn tiếng Việt.
+- Bố cục hình đầy đủ trên nền mờ chỉ làm mờ phần nền lấp khoảng trống; khung tiêu đề/chú thích và giữ hình gốc vẫn có sẵn. Chất lượng cao ưu tiên giữ chi tiết, không phải mã hóa không mất dữ liệu.
+- Chép lời offline thành văn bản sửa được và SRT; tạo giọng AI tiếng Việt tiêu chuẩn, nghe thử rồi dùng làm lời đọc. Không sao chép giọng của người trong nguồn.
+- Trộn tối đa tám tệp nhạc/hiệu ứng, điều chỉnh âm lượng tiếng nguồn và giọng mới, thời điểm bắt đầu, lặp và fade.
+- Phân tích metadata, hash, box MP4, vùng hex, cấu hình codec, frame/keyframe và giải mã sâu.
+- Làm sạch metadata tùy chọn; SEI chỉ được bỏ khi xác nhận loại user-data H.264 phù hợp; xác minh hash giải mã trước/sau.
+- So sánh hash tệp, hash giải mã, ảnh mẫu, dHash, tương quan ảnh/tiếng, độ lệch thời gian và SSIM/PSNR tùy chọn qua API.
+- Dựng nhiều cảnh có cắt/nối, lời dẫn hoặc âm thanh thay thế, tiêu đề tiếng Việt, phụ đề và cấu hình xuất cho từng kênh.
+- Hàng đợi chạy tuần tự, tiến độ, hủy tác vụ, lịch sử, ghi chú sau đăng và sổ điểm do người dùng nhập.
+- Xuất từng video cho nhiều hồ sơ kênh trong một lượt, cắt đầu/cuối, mẫu tiêu đề `{name}` và `{channel}`, kiểm tra toàn bộ kế hoạch trước khi xếp hàng.
+- Tự nhập bản xuất vào thư viện, tùy chọn tự đối chiếu với nguồn. Có nút nhập bản xuất từ lịch sử.
+- Thử lại tác vụ lỗi hoặc bị hủy, kể cả sau khi khởi động lại, với cấu hình đã lưu của tác vụ mới từ bản 1.1.
+
+Không có điểm dự đoán Shopee hoặc chức năng tự đăng. Các phép đo mô tả dữ liệu và điều kiện kiểm tra của chính chúng. Điểm kênh và kết quả sau đăng do người dùng ghi nhận, không đồng bộ tài khoản.
+
+## Chạy mã nguồn
+
+Máy cần Python 3.11+, các thư viện trong `requirements.txt` và FFmpeg/FFprobe trong PATH hoặc `VCS_FFMPEG`, `VCS_FFPROBE`.
+
+Chép lời cần FFmpeg có bộ lọc `whisper` và mô hình trong `speech_runtime`. Tạo giọng dùng helper Piper riêng, không nạp framework học máy vào giao diện. Bản portable đầy đủ mang theo runtime; khi chạy mã nguồn có thể đặt `VCS_SPEECH_RUNTIME` tới thư mục bộ giọng.
+
+```powershell
+python app.py
+python app.py "D:\Videos\video.mp4"
+python app.py --data-dir "D:\VCS-Test-Profile"
+python app.py --diagnose "D:\VCS-diagnostics.json"
+```
+
+Cơ sở dữ liệu mặc định ở `%LOCALAPPDATA%/VideoChannelStudio/studio.db`; có thể đổi profile bằng `VCS_DATA_DIR` hoặc `--data-dir`. Thư mục xuất chọn trong Cài đặt. Tệp nguồn giữ nguyên; mỗi tác vụ tạo một thư mục riêng có thời gian và mã ngẫu nhiên.
+
+## Kiểm tra và đóng gói
+
+```powershell
+python store.py
+python test_store.py
+python test_worker.py
+python test_text_layout.py
+python test_engine.py
+python test_audio_mix.py
+python test_similarity.py
+python test_controller.py
+python test_ui_speech.py
+python test_auto_ui.py
+python test_auto_controller.py
+python -m unittest test_speech -v
+python test_autoedit.py
+powershell -NoProfile -File build.ps1
+```
+
+Các kiểm tra tạo video/âm thanh tổng hợp và profile riêng. Kiểm thử media cần FFmpeg/FFprobe; kiểm thử nhận lời và giọng cần bộ runtime tương ứng. CI trên GitHub kiểm tra ranh giới mã public, cú pháp, dữ liệu cục bộ và vòng đời worker; CI này không thay cho bài thử ASR/TTS hoặc EXE đầy đủ.
+
+`build.ps1` tạo thư mục portable kèm bộ công cụ, tài liệu và thông tin giấy phép. `package_release.py` tạo manifest SHA-256, ZIP và kiểm tra lại nội dung archive. Build không đưa video hoặc dữ liệu kênh vào bản phân phối.
+
+Bộ offline gồm nhận lời FFmpeg whisper.cpp với Whisper large-v3-turbo Q5_0 cho chế độ Chính xác hơn, base đa ngôn ngữ cho chế độ Nhanh và Silero VAD, cùng Piper 1.9.0 chạy CPU với giọng **Tiếng Việt - VAIS1000 (offline)**, 22.050 Hz. Mô hình, model card và giấy phép được giữ trong `speech_runtime`; thông tin ghi công có trong báo cáo tạo giọng và thư mục `speech_runtime/licenses`. Tài nguyên được chuẩn bị một lần trong quá trình tạo bản phát hành, có kiểm tra SHA-256. Ứng dụng không tự tải mô hình, không gửi video hoặc kịch bản lên mạng. Nếu thiếu runtime, các nút chép lời/tạo giọng báo chưa sẵn sàng; chọn lại bản portable đầy đủ.
+
+Bản EXE được kiểm thử bằng profile riêng và bộ công cụ đi kèm trước khi phát hành. Trường hợp đóng app lúc worker vừa hoàn tất được kiểm tra riêng để giữ đúng lịch sử và trạng thái. SHA-256 của các tệp phát hành nằm trong `SHA256SUMS.txt` của từng Release.
+
+Để dựng bộ giọng từ mã nguồn, cài thêm `requirements-speech-build.txt`, chạy `python runtime_download.py` rồi `speech_runtime/build_helper.ps1`. Script tải tài nguyên trực tiếp từ nguồn upstream và kiểm tra hash mô hình; cần Internet trong bước chuẩn bị này. Sau đó dùng `build.ps1`. FFmpeg cần có bộ lọc `whisper`, `libx264` và các bộ lọc dựng của ứng dụng. Bản 1.5.0 đã được kiểm thử với FFmpeg/FFprobe 9.0 full build. Có thể dùng lại thư mục `speech_runtime` từ bản portable cùng phiên bản để chạy mã nguồn.
+
+Trước khi commit hoặc phát hành, chạy `python check_public.py` sau khi stage các tệp dự định đưa lên Git. Tạo source ZIP từ `git archive`, để chỉ đóng gói các tệp đã theo dõi; không nén cả thư mục làm việc. Giấy phép và nguồn của các thành phần đi kèm được liệt kê trong `THIRD_PARTY_NOTICES.txt` và `speech_runtime/THIRD_PARTY_NOTICES.txt`; các thành phần giữ giấy phép riêng, không áp dụng chung một giấy phép cho toàn bộ gói.
+
+## Giới hạn bản 1.5
+
+Phân tích sâu, làm sạch và dựng giới hạn tối đa 30 phút. Làm sạch hỗ trợ một luồng hình và tối đa một luồng tiếng, không âm thầm bỏ track phụ. Đối chiếu ảnh/tiếng lấy mẫu trong tối đa 120 giây đầu, còn tùy chọn hash giải mã kiểm tra toàn bộ luồng. Chỉ số ảnh/tiếng cục bộ không thay thế quyết định của nền tảng. Không chứng minh có hay không có watermark vô hình.
+
+Xuất theo hồ sơ tạo một video riêng cho mỗi cặp nguồn/kênh, tối đa 200 tác vụ trong một lượt; không lấy danh sách cảnh cũ của hồ sơ để thay thế nguồn mới. Hồ sơ giống nhau có thể tạo ra nội dung giống nhau. Bản dựng HDR bị từ chối khi chưa có quy trình tone-map được xác minh. Tác vụ cũ từ 1.0 không có cấu hình lưu đầy đủ cần được tạo lại thay vì thử lại tự động.
+
+Chép lời hỗ trợ video tối đa 30 phút; kịch bản tạo giọng tối đa 5.000 ký tự. Giọng AI tiêu chuẩn có thể phát âm và dài ngắn khác lời gốc. Luôn đọc lại văn bản và nghe giọng trước khi xuất; chức năng không bảo đảm chép đúng toàn bộ lời hoặc giữ chính xác ngữ điệu.
+
+**Chỉnh sửa video** tạo bản chỉnh sửa có thể kiểm chứng, không chứng nhận video sẽ tránh trừ điểm. Các bước thay bố cục, thêm chữ hoặc trộn âm thanh tạo bản mã hóa lại; giữ kích thước/FPS và chọn chất lượng cao không đồng nghĩa chất lượng hoàn toàn giống nguồn. Việc sửa chỉ metadata hoặc chỉ hình thức không xác nhận mức nguyên gốc theo nền tảng. Bỏ SEI sau render chỉ áp dụng với thông điệp được kiểm tra và phải giữ nguyên dữ liệu giải mã qua riêng bước remux.

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hướng dẫn VideoChannel Studio 1.5.0</title>
+<style>
+body{font:16px/1.7 'Segoe UI',Arial,sans-serif;max-width:960px;margin:40px auto;padding:0 24px;color:#203148;background:#fff}h1{font-size:32px;line-height:1.25}h2{margin-top:36px;line-height:1.35}h3{margin-top:24px}table{border-collapse:collapse;width:100%;margin:18px 0}th,td{border:1px solid #ced8e2;padding:12px;text-align:left;vertical-align:top}th{background:#edf2f7}code{background:#edf2f7;padding:2px 5px;overflow-wrap:anywhere}a{color:#205a91}li{margin:8px 0}.intro,.note{padding:16px 20px;background:#edf3f8;border-left:4px solid #215d87}.muted{color:#50657a}nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin:24px 0}strong,b{font-weight:600}@media(max-width:600px){body{margin:24px auto;padding:0 16px}h1{font-size:27px}th,td{padding:8px}table{font-size:14px}}@media print{body{max-width:none;margin:0}nav{display:none}h2,h3{break-after:avoid}tr{break-inside:avoid}}
+</style>
+</head>
+<body>
+<h1>VideoChannel Studio 1.5.0</h1>
+<p class="intro">Chọn một hoặc nhiều video, bấm <b>Tự động dựng</b>, xem và nghe từng bản rồi xuất hàng loạt. Có thể dùng <b>Chỉnh sửa video</b> để chỉnh thủ công ba thẻ Hình ảnh, Âm thanh và Xuất. Video nguồn được giữ nguyên; mọi xử lý diễn ra trên máy.</p>
+<nav aria-label="Mục lục"><a href="#open">Mở ứng dụng</a><a href="#auto">Tự động và hàng loạt</a><a href="#edit">Chỉnh sửa thủ công</a><a href="#voice">Giọng AI</a><a href="#mix">Nhạc và hiệu ứng</a><a href="#tools">Công cụ khác</a><a href="#results">Đọc kết quả</a><a href="#errors">Xử lý lỗi</a></nav>
+
+<h2 id="open">Mở bản portable</h2>
+<p>Giải nén toàn bộ <code>VideoChannelStudio-1.5.0-Windows-Portable.zip</code>, mở <code>VideoChannelStudio/VideoChannelStudio.exe</code>. Giữ nguyên cả thư mục <code>_internal</code> và <code>speech_runtime</code> cạnh EXE. Máy không cần cài Python hoặc FFmpeg. Trong thư mục dự án, bản 1.5 nằm tại <code>release/1.5.0/VideoChannelStudio</code>.</p>
+<p>Giao diện có icon vẽ riêng cho điều hướng, chỉnh sửa, âm thanh và xuất, luôn đi cùng nhãn tiếng Việt. Có thể đổi kích thước cửa sổ; các vùng thiết lập dài có thanh cuộn.</p>
+
+<h2 id="auto">Một nút tự động dựng, xem trước rồi xuất hàng loạt</h2>
+<ol>
+<li>Trong <b>Thư viện</b>, chọn <b>Chính xác hơn</b> (mặc định), bật <b>Tự cân âm / lọc nhiễu</b> và chọn ngôn ngữ. <b>Nhanh</b> dùng mô hình nhỏ hơn khi ưu tiên thời gian. Sau đó chọn một hoặc nhiều video bằng Ctrl/Shift hoặc Ctrl+A. Bấm <b>Tự động dựng</b> một lần. Mỗi video có tác vụ, lời đọc và bản xem trước riêng.</li>
+<li>App chọn bố cục giữ đủ hình trên nền mờ, nhận lời, thử tạo giọng AI tiếng Việt và trộn nền âm thanh nhẹ do app tạo tại máy. Hình chính giữ thứ tự cảnh, kích thước và FPS; không tự đảo cảnh, lật hình hoặc cắt mất nội dung.</li>
+<li>Mở trang <b>Dựng tự động</b>, chọn từng dòng và bấm <b>Phát</b>. Dùng <b>Xem nguồn</b> và <b>Xem bản dựng</b> để đối chiếu hình và tiếng. Có thể quay lại trang này sau khi mở lại app.</li>
+<li>Đọc văn bản của đúng video, nghe giọng và kiểm tra tên, con số, đơn vị và từ phủ định. Nếu cần, sửa văn bản rồi bấm <b>Tạo lại bản xem trước</b>. Không xuất bản cũ khi ô lời đọc đang có thay đổi chưa dựng lại.</li>
+<li>Với mỗi bản dùng giọng AI, đánh dấu <b>Đã kiểm tra lời đọc và nội dung</b> sau khi kiểm tra. Dấu này chỉ áp dụng cho phiên bản xem trước hiện tại; thay lời hoặc dựng lại yêu cầu kiểm tra lại.</li>
+<li>Chọn <b>Kênh nhận bản xuất</b>. Chọn nhiều dòng rồi bấm <b>Xuất bản đã chọn</b>, hoặc bấm <b>Xuất bản sẵn sàng đang hiện</b>. Mỗi nguồn xuất thành một tệp độc lập, dùng đúng hình và tiếng của bản xem trước đã chọn.</li>
+</ol>
+<p class="note"><b>Khi xử lý xong vẫn không nhận rõ lời, app giữ tiếng nguồn và hiện lý do.</b> bản nhận lời không phù hợp hoặc giọng mới không thể ghép vừa an toàn không được coi là đã thay giọng thành công. Bạn có thể nhập lời đúng và tạo lại bản xem trước. Nhận lời tự động vẫn có thể sai; dấu kiểm là việc bạn đã kiểm tra, không phải chứng nhận của máy.</p>
+<p>Mỗi lượt chọn tối đa 100 video. Bản xem trước lưu tại <code>%LOCALAPPDATA%/VideoChannelStudio/auto_previews</code> nếu dùng profile mặc định. Các bản chưa duyệt giọng AI, đang sửa lời, đang chờ, đang dựng hoặc bị lỗi chưa được xuất. Theo dõi tiến độ và hủy tác vụ ở <b>Hàng đợi</b>. Một nguồn lỗi không thay đổi nội dung hoặc kịch bản của nguồn khác. Chế độ tự động không xác lập kết quả xét duyệt Shopee.</p>
+
+<h3>Điều hành nhiều video</h3>
+<p>Tìm theo tên hoặc lời đọc, lọc <b>Cần kiểm tra lời</b>, <b>Sẵn sàng chưa xuất</b>, <b>Đang chờ / xử lý</b>, <b>Lỗi / đã hủy</b> hoặc <b>Đã xuất</b>. Dòng thống kê giúp theo dõi số bản ở từng bước. Các nút xuất và thao tác hàng loạt chỉ dùng những dòng đang hiện; bộ lọc không tự duyệt nội dung.</p>
+<ul><li><b>Chọn bản chưa xuất đang hiện:</b> chọn các dòng phù hợp để thao tác tiếp.</li>
+<li><b>Dựng lại theo thiết lập:</b> nhận lời lại bằng thiết lập hiện tại, giữ kịch bản đã sửa riêng của từng video. Không ghi đè phần lời đang sửa chưa dựng lại.</li>
+<li><b>Thử lại bản lỗi:</b> xử lý lại các dòng lỗi/hủy đã chọn; khi chưa chọn dòng thì dùng các bản lỗi đang hiện.</li>
+<li><b>Dừng các bản chờ / đang chạy:</b> dừng các dòng đã chọn hoặc các bản đang xử lý đang hiện nếu chưa chọn.</li>
+<li><b>Trước / Tiếp</b> hoặc <b>Alt+Left / Alt+Right:</b> chuyển nhanh giữa các bản đang hiện, không tự đánh dấu duyệt.</li></ul>
+<p>Thử lại và dựng lại theo thiết lập nhận tối đa 100 bản mỗi lượt. Nếu danh sách tích lũy lớn hơn, app xếp 100 bản đầu trong phạm vi đang chọn/đang hiện và báo số bản còn lại. Dừng bản đang chờ/chạy không bị giới hạn số dòng.</p>
+<h3>Đối chiếu tiếng đã xử lý</h3>
+<p>Chế độ <b>Chính xác hơn</b> dùng OpenAI Whisper large-v3-turbo Q5_0; <b>Nhanh</b> dùng base đa ngôn ngữ. Bản âm thanh nhận lời được lọc nhiễu nhẹ, cân âm và giới hạn đỉnh. Nút <b>Nghe tiếng đã xử lý</b> mở WAV đã dùng nhận lời; <b>Xem nguồn</b> giữ âm thanh gốc để đối chiếu. Mức âm trước/sau được hiển thị khi có số liệu thật. Tăng âm không phục hồi từ đã mất hoặc chứng minh lời nhận đúng; vẫn cần kiểm tra tên, số và từ phủ định. Giọng mới chưa đồng bộ môi tự động.</p>
+
+<h2 id="edit">Chỉnh sửa thủ công trong ba bước</h2>
+<ol>
+<li>Trong <b>Thư viện</b>, bấm <b>Thêm video</b>, <b>Thêm thư mục</b> hoặc kéo thả tệp. Chờ đọc thông tin, chọn video và xem trước. Nếu trình xem trong app không phát được, dùng <b>Mở bằng trình phát trên máy</b>.</li>
+<li>Bấm <b>Chỉnh sửa video</b>, chọn <b>Kênh nhận bản xuất</b>. Kênh là hồ sơ lưu cục bộ, không phải đăng nhập tài khoản Shopee.</li>
+<li>Kiểm tra ba thẻ bên dưới. Có thể bấm trực tiếp vào thẻ hoặc dùng <b>Quay lại</b> và <b>Tiếp theo</b>. Nút <b>Chỉnh sửa và xuất</b> luôn ở cuối cửa sổ.</li>
+</ol>
+<table>
+<thead><tr><th>Thẻ</th><th>Nên thao tác gì?</th></tr></thead>
+<tbody>
+<tr><td><b>Hình ảnh</b></td><td>Mặc định <b>Hình đầy đủ trên nền mờ</b>: giữ đủ hình chính, dùng nền mờ lấp phần trống. Có thể chọn giữ hình gốc hoặc khung tiêu đề/chú thích. Bật <b>Thêm tiêu đề hoặc chú thích</b> nếu cần chữ. Chất lượng mặc định <b>Cao - ưu tiên giữ chi tiết</b>.</td></tr>
+<tr><td><b>Âm thanh</b></td><td>Giữ tiếng gốc, tạo lời đọc AI hoặc thêm nhạc/hiệu ứng. Chép lời thành văn bản sửa được, đọc lại, tạo giọng rồi nghe thử. Điều chỉnh âm lượng giọng mới và tiếng gốc; thêm tối đa tám tệp âm thanh riêng.</td></tr>
+<tr><td><b>Xuất</b></td><td>Mặc định giữ kích thước và nhịp hình nguồn. Bắt đầu là 0; kết thúc để trống nghĩa là dùng đến hết. Chỉ cắt khi chủ động nhập mốc. Có thể chọn phụ đề SRT hoặc tệp thay thế toàn bộ âm thanh trong phần thiết lập có sẵn, rồi bật kiểm tra/đối chiếu theo nhu cầu.</td></tr>
+</tbody>
+</table>
+<p>Bấm <b>Chỉnh sửa và xuất</b> và theo dõi <b>Hàng đợi</b>. Có thể hủy tác vụ đang chờ hoặc chạy. Khi hoàn tất, mở bản xuất và báo cáo trong <b>Lịch sử &amp; kênh</b>. Kiểm tra lại chữ, màu, cảnh và âm lượng trước khi dùng video.</p>
+<p class="note">Thay bố cục, thêm chữ hoặc trộn âm thanh cần mã hóa lại. Chất lượng cao và giữ kích thước/FPS giúp ưu tiên chi tiết, nhưng không bảo đảm bản xuất giống nguồn từng pixel hoặc không mất chất lượng. App không tự đảo thứ tự cảnh trong luồng chỉnh sửa này.</p>
+
+<h2 id="voice">Chép lời và thay bằng giọng AI offline</h2>
+<ol>
+<li>Trong thẻ <b>Âm thanh</b>, bấm <b>Chép lời từ video</b>. App xếp một tác vụ nhận lời trên CPU, giữ hộp chỉnh sửa mở và đưa bản nháp vào ô văn bản khi xong.</li>
+<li><b>Đọc và sửa lại toàn bộ nội dung.</b> Kiểm tra tên sản phẩm, số tiền, đơn vị, tên riêng và từ phủ định. Có thể nhập hoặc dán kịch bản của bạn thay cho bản nhận lời. Nhạc nền, tiếng nhỏ và tạp âm có thể khiến nhận sai, thiếu hoặc thêm từ; không coi bản nháp là lời đã được duyệt.</li>
+<li>Chọn <b>Tiếng Việt - VAIS1000 (offline)</b>, bấm <b>Tạo giọng AI</b>. Văn bản hiện có trong ô là kịch bản dùng để tổng hợp.</li>
+<li>Bấm <b>Nghe thử</b> để mở WAV bằng trình phát trên máy. Sửa kịch bản rồi tạo lại nếu phát âm hoặc cách ngắt câu chưa phù hợp.</li>
+<li>Bật <b>Dùng giọng đọc này thay tiếng gốc</b>. Có thể chọn tệp giọng đã có qua <b>Chọn...</b>. Chọn giữ nhịp đọc hoặc điều chỉnh vừa thời lượng video, rồi kiểm tra bản xuất.</li>
+</ol>
+<p class="note">Khi dùng giọng AI thay tiếng gốc, <b>toàn bộ tiếng nguồn mặc định bị tắt</b>, gồm lời, nhạc và hiệu ứng đã có. App không tách riêng lời nói khỏi nhạc. Nếu cần nhạc, thêm tệp riêng; nếu tăng lại âm lượng tiếng gốc, lời cũ cũng có thể nghe trở lại.</p>
+<p>Chế độ giữ nhịp đọc báo lỗi nếu giọng dài hơn video để bạn rút ngắn kịch bản. Chế độ vừa thời lượng có thể đổi nhịp đọc để khớp video; nghe lại để chọn nhịp phù hợp. Giọng được tạo là giọng tiêu chuẩn, không sao chép giọng người trong tệp gốc, và có thể khác phát âm hoặc độ dài lời gốc.</p>
+<p><b>Nhiều video trong hộp chỉnh sửa thủ công:</b> chép lời lấy từ video đầu tiên trong lựa chọn. Giọng và thiết lập âm thanh dùng chung cho các bản xuất trong lượt đó. Với các video có lời khác nhau, chọn từng video để chép lời, sửa kịch bản và tạo giọng tương ứng.</p>
+<p>Nhận lời hỗ trợ video tối đa 30 phút; tạo giọng hỗ trợ tối đa 5.000 ký tự mỗi kịch bản. Bộ đi kèm dùng FFmpeg whisper.cpp với OpenAI large-v3-turbo Q5_0 cho chế độ Chính xác hơn, base đa ngôn ngữ cho chế độ Nhanh và Silero VAD; giọng dùng Piper 1.9.0 và VAIS1000 medium, WAV 22.050 Hz. Mô hình được chuẩn bị trong bộ portable; app không tải thêm tài nguyên, không gửi video hoặc văn bản lên dịch vụ bên ngoài. Nếu nút báo chưa sẵn sàng, kiểm tra lại thư mục <code>speech_runtime</code> và dùng bản portable đầy đủ.</p>
+
+<h2 id="mix">Thêm nhạc nền và hiệu ứng</h2>
+<p>Trong nhóm <b>Nhạc nền và hiệu ứng</b>, bấm <b>Thêm âm thanh</b> rồi sửa trực tiếp các ô trong bảng. Nhập số thập phân bằng dấu chấm, ví dụ <code>0.2</code>. Chọn dòng và bấm <b>Bỏ tệp đã chọn</b> để bỏ khỏi bản dựng, không xóa tệp gốc.</p>
+<table>
+<thead><tr><th>Cột</th><th>Cách dùng</th></tr></thead>
+<tbody>
+<tr><td>Tệp âm thanh</td><td>Đường dẫn tệp nhạc/hiệu ứng bạn muốn ghép. Tối đa tám tệp.</td></tr>
+<tr><td>Âm lượng</td><td>0 đến 2; 1 là âm lượng gốc của tệp. Tệp mới mặc định 0,2 để bắt đầu thử nhạc nền; vẫn cần nghe lại vì mỗi bản nhạc có độ lớn khác nhau.</td></tr>
+<tr><td>Vào (giây)</td><td>Thời điểm âm thanh bắt đầu trong bản xuất, tính từ đầu bản xuất.</td></tr>
+<tr><td>Lặp</td><td>Nhập <b>Có</b> để lặp hoặc <b>Không</b> để phát một lần.</td></tr>
+<tr><td>Tăng dần / Giảm dần</td><td>Số giây fade ở đầu/cuối âm thanh, từ 0 đến 10 giây.</td></tr>
+</tbody>
+</table>
+<p>Giữ lời đọc rõ và thử bằng tai nghe trước khi xuất nhiều bản. Phần <b>Thay toàn bộ tiếng bằng tệp</b> ở thẻ Xuất là cách thay thế toàn bộ audio có sẵn; dùng nhóm trộn âm thanh khi cần quản lý riêng lời đọc, nhạc và hiệu ứng.</p>
+
+<h2 id="tools">Phân tích, làm sạch và dựng nâng cao</h2>
+<p>Menu <b>Công cụ khác</b> trong Thư viện giữ các thao tác phụ. Thanh bên vẫn có các trang chẩn đoán và dựng nhiều cảnh.</p>
+<ul>
+<li><b>Phân tích:</b> xuất metadata, hash, cấu trúc MP4, vùng hex và cấu hình codec. Bật phân tích sâu khi cần kiểm tra giải mã, frame và keyframe.</li>
+<li><b>Làm sạch:</b> bỏ metadata tùy chọn. Với H.264, chỉ bỏ SEI khi bộ kiểm tra xác nhận các thông điệp có thể xử lý; thông tin màu HDR và thông tin bổ sung không phù hợp được giữ và giải thích trong báo cáo. Xác minh giúp đối chiếu dữ liệu giải mã trước/sau.</li>
+<li><b>Đối chiếu:</b> chọn A và B, đọc riêng hash tệp, dữ liệu giải mã, khác biệt hình ảnh và tương quan âm thanh.</li>
+<li><b>Dựng phiên bản:</b> sắp thứ tự các đoạn nguồn, cắt/nối có chủ đích, thêm tiêu đề/phụ đề và chọn cách vừa khung khi cần một bản dựng nhiều cảnh.</li>
+<li><b>Xuất theo hồ sơ kênh:</b> chọn nguồn và kênh, kiểm tra số bản dự kiến, dùng mẫu tiêu đề <code>{name}</code> và <code>{channel}</code> hoặc cắt đầu/cuối chung. Mỗi nguồn xuất độc lập; danh sách cảnh cũ của hồ sơ không được ghép vào nguồn mới. Tối đa 200 tác vụ mỗi lượt; hồ sơ giống nhau có thể cho nội dung giống nhau.</li>
+</ul>
+
+<h2 id="results">Đọc kết quả đúng</h2>
+<table>
+<thead><tr><th>Kết quả</th><th>Ý nghĩa</th></tr></thead>
+<tbody>
+<tr><td>Hash tệp thay đổi</td><td>Dữ liệu nhị phân thay đổi. Không tự chứng minh nội dung hình/tiếng khác.</td></tr>
+<tr><td>Hash giải mã giống nhau</td><td>Pixel hoặc sample giải mã tương ứng giống nhau trong điều kiện kiểm tra. Timestamp, FPS và nhãn màu vẫn cần đọc riêng.</td></tr>
+<tr><td>dHash, tương quan, SSIM, PSNR</td><td>Phép đo cục bộ theo cấu hình ghi trong báo cáo. Không phải điểm của Shopee hoặc phần trăm bảo đảm đăng được. Đối chiếu ảnh/tiếng lấy mẫu tối đa 120 giây đầu; tùy chọn hash giải mã có thể kiểm tra toàn bộ luồng.</td></tr>
+<tr><td>SEI/metadata đã bỏ</td><td>Các trường được liệt kê đã thay đổi. Không xác lập đã loại mọi watermark vô hình.</td></tr>
+<tr><td>Bản chép lời</td><td>Bản nháp để bạn đọc và sửa. Mốc thời gian là ước lượng; không bảo đảm khớp từng từ.</td></tr>
+<tr><td>Điểm kênh</td><td>Sổ theo dõi do bạn nhập, không đồng bộ hoặc xác nhận trạng thái từ Shopee.</td></tr>
+</tbody>
+</table>
+<p>Ứng dụng tạo bản chỉnh sửa và bằng chứng cục bộ, không chứng nhận video sẽ được nền tảng chấp nhận hoặc tránh trừ điểm. Chỉ sửa metadata, âm thanh hay hình thức không xác nhận mức nguyên gốc theo tiêu chí nền tảng. Không có chức năng tự đăng.</p>
+
+<h2>Dữ liệu, lịch sử và giới hạn</h2>
+<p>Thư viện, lịch sử và hồ sơ kênh lưu ở <code>%LOCALAPPDATA%\VideoChannelStudio\studio.db</code>. Chọn thư mục xuất trong <b>Cài đặt</b>, mặc định <code>Videos\VideoChannel Studio</code>. Mỗi tác vụ có thư mục riêng, không ghi đè nguồn. Bỏ video khỏi thư viện chỉ bỏ dòng trong app.</p>
+<p>Bật <b>Tự nhập bản xuất vào thư viện</b> để xem hoặc đối chiếu sau khi xuất. Tự đối chiếu tạo một tác vụ đo riêng. Tác vụ lỗi hoặc bị hủy có thể thử lại bằng cấu hình đã lưu từ Hàng đợi, kể cả sau khi mở lại app. Tác vụ cũ từ bản 1.0 cần tạo lại nếu thiếu cấu hình.</p>
+<p>Phân tích sâu, làm sạch và dựng giới hạn 30 phút. Làm sạch hỗ trợ một luồng hình và tối đa một luồng tiếng, không âm thầm bỏ track phụ. Bản dựng xuất SDR 8 bit; nguồn HDR được báo lỗi khi chưa có quy trình tone-map được xác minh để tránh âm thầm làm sai màu.</p>
+
+<h2 id="errors">Khi gặp lỗi</h2>
+<ul>
+<li><b>Thiếu nguồn hoặc âm thanh:</b> tệp có thể đã di chuyển. Chọn lại đường dẫn và tạo lại tác vụ.</li>
+<li><b>Không chép được lời:</b> kiểm tra nguồn có tiếng, đọc báo cáo và nhập kịch bản thủ công khi tiếng không rõ. Không suy diễn rằng một ô trống nghĩa là nguồn chắc chắn không có lời nói.</li>
+<li><b>Thiếu bộ giọng:</b> giữ nguyên <code>speech_runtime</code> từ ZIP đầy đủ cạnh EXE. App không tự tải mô hình khi dùng.</li>
+<li><b>Giọng dài hơn video:</b> rút gọn kịch bản, chia đoạn hoặc chọn chế độ vừa thời lượng rồi nghe lại.</li>
+<li><b>Âm lượng chưa phù hợp:</b> kiểm tra tiếng gốc đã tắt hay chưa, giảm nhạc và nghe bản xuất. Nhạc nằm trong nguồn cũng tắt khi âm lượng tiếng gốc bằng 0.</li>
+<li><b>Tác vụ lỗi:</b> mở báo cáo đúng tác vụ trong Lịch sử. Log nằm cạnh cơ sở dữ liệu. Với điểm vi phạm nền tảng, ghi lại thời gian, ID video, số điểm và nội dung thông báo để đối soát.</li>
+</ul>
+<p class="muted">Ứng dụng dùng phần mềm và mô hình nguồn mở. Xem <code>THIRD_PARTY_NOTICES.txt</code> và <code>speech_runtime/licenses</code> trong bản portable để đọc giấy phép, model card và thông tin ghi công.</p>
+</body>
+</html>
