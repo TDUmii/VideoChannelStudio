@@ -635,7 +635,10 @@ def render_video(segments, output_dir, recipe=None, progress=None, cancel=None):
     if isinstance(recipe.get('extend_last_frame', 0), bool):
         raise ValueError('Thời gian nối khung cuối phải là số giây, không phải bật/tắt.')
     extension = _number(recipe.get('extend_last_frame', 0), 'Nối khung cuối', 0, 30)
-    total += extension
+    cards = _number(recipe.get('reading_card_seconds', 0), 'Thời lượng thẻ lời', 0, 30)
+    if cards and (extension or not recipe.get('subtitles_path') or not recipe.get('voice_path')):
+        raise ValueError('Thẻ lời cần lời đọc và phụ đề riêng, không dùng chung với nối khung cuối.')
+    total += extension + cards
     if total > 1800:
         raise ValueError('Bản dựng giới hạn 30 phút.')
     first = _video(parsed[0]['probe'])
@@ -799,6 +802,10 @@ def render_video(segments, output_dir, recipe=None, progress=None, cancel=None):
         if original_audio:
             filters.append('[a0]anull[basea]')
     base_video = '[basev]'
+    if cards:
+        filters.append(f'color=c=0x102f3d:s={width}x{height}:r={fps}:d={cards:.9f},format=yuv420p,setsar=1[card]')
+        filters.append(f'[basev][card]concat=n=2:v=1:a=0,fps={fps}[cardv]')
+        base_video = '[cardv]'
     if extension:
         filters.append(f'[basev]tpad=stop_mode=clone:stop_duration={extension:.9f}[extendedv]')
         base_video = '[extendedv]'
@@ -812,7 +819,7 @@ def render_video(segments, output_dir, recipe=None, progress=None, cancel=None):
             filters.append(f'[{replacement_index}:a:0]asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=stereo,volume={volume*source_gain},apad,atrim=duration={total:.9f}[mixbase]')
             tracks.append('[mixbase]')
         elif original_audio:
-            padding = f',apad,atrim=duration={total:.9f}' if extension else ''
+            padding = f',apad,atrim=duration={total:.9f}' if extension or cards else ''
             filters.append(f'[basea]volume={volume*source_gain}{padding}[mixbase]')
             tracks.append('[mixbase]')
         if voice_index is not None:
@@ -880,7 +887,7 @@ def render_video(segments, output_dir, recipe=None, progress=None, cancel=None):
         _cancel(cancel)
         output_probe['format']['filename'] = str(target)
         metrics = {'recipe': recipe, 'segments': [{'path': str(s['path']), 'start': s['start'], 'end': s['end'], 'source_sha256': s['sha256']} for s in parsed],
-                   'expected_duration': total, 'source_duration': source_duration, 'extended_last_frame_seconds': extension,
+                   'expected_duration': total, 'source_duration': source_duration, 'extended_last_frame_seconds': extension, 'reading_card_seconds': cards,
                    'output_probe': output_probe, 'output_sha256': _sha(temp, cancel), 'decoded_sha256': hashes,
                    'command': [str(x) for x in command], 'source_unchanged': True,
                    'layout': layout, 'caption': caption, 'sei_strip_requested': strip_requested,
@@ -891,7 +898,7 @@ def render_video(segments, output_dir, recipe=None, progress=None, cancel=None):
                                         'mix_tracks': [{k: str(v) if isinstance(v, Path) else v for k,v in t.items() if k != 'input_index'} for t in mix_tracks],
                                         'limiter_ceiling': .96}, 'quality': quality,
                    'sei_removed': sei_removed, 'sei_note': sei_note, 'sei_payload_type_counts': sei_types,
-                   'modifications': {'layout': layout, 'full_source_image_preserved_in_layout': layout in ('caption_frame', 'blur_background'),
+                   'modifications': {'layout': layout, 'full_source_image_preserved_in_layout': layout in ('caption_frame', 'blur_background') or fit == 'pad',
                                      'title': title, 'caption': caption, 'input_metadata_removed': True,
                                      'reencoded_video': True, 'reencoded_audio': not mute,
                                      'encoder_sei_removed': sei_removed},

@@ -224,6 +224,8 @@ class AcceptanceCheck(QObject):
                 self.auto_library_count = len(c.library)
                 w.nav.setCurrentRow(0)
                 w.library_market.setCurrentIndex(w.library_market.findData('ph'))
+                w.library_duration_policy.setCurrentIndex(w.library_duration_policy.findData('extend'))
+                w.library_goal.setCurrentIndex(w.library_goal.findData('preserve'))
                 w.library_table.clearSelection()
                 for row in range(w.library_table.rowCount()):
                     if w.library_table.item(row, 0).data(Qt.UserRole) in self.original_ids:

@@ -36,3 +36,11 @@ redistributing the portable package.
 Application source files and build scripts are supplied alongside this release
 in the VideoChannelStudio project directory. Media and channel records are not
 included in the distributable archive.
+
+TinyCLIP ViT-8M/16 Text-3M YFCC15M, Microsoft, MIT.
+Quantized ONNX distribution by onnx-community.
+https://huggingface.co/onnx-community/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M-ONNX
+Pinned revision, SHA-256 and model URL in speech_runtime/source_manifest.json.
+Copyright and license in speech_runtime/licenses/TINYCLIP_MIT.txt.
+ONNX Runtime 1.31.1, Microsoft, MIT. Distribution license and third party notices
+in speech_runtime/licenses/dependencies/onnxruntime.

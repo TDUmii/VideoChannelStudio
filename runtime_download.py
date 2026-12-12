@@ -11,6 +11,8 @@ import importlib.metadata
 ROOT = Path(__file__).resolve().parent
 RUNTIME = ROOT / 'speech_runtime'
 SOURCES = [
+    ('models/tinyclip-int8.onnx', 'https://huggingface.co/onnx-community/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M-ONNX/resolve/9463a9c508a344c837ffefe9d724f3827bf2dc79/onnx/model_quantized.onnx', '10921310ddef06557ec1598d1260470a0a4db53f70ffe0deb60b946dcad6d27a'),
+    ('licenses/TINYCLIP_MIT.txt', 'https://raw.githubusercontent.com/microsoft/Cream/main/LICENSE', '4ecaa5a5bc48d91c899216ba3ab8d9fccbb543e106b75f5792e455631d599ae5'),
     ('models/ggml-large-v3-turbo-q5_0.bin', 'https://huggingface.co/ggerganov/whisper.cpp/resolve/fb5ed9369c26eaf08392504d8446da431e0fffb9/ggml-large-v3-turbo-q5_0.bin', '394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2'),
     ('models/ggml-base.bin', 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin', '60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe'),
     ('models/ggml-silero-v5.1.2.bin', 'https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin', '29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf'),

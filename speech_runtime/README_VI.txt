@@ -1,10 +1,10 @@
-BỘ NHẬN LỜI VÀ GIỌNG AI OFFLINE - VIDEOCHANNEL STUDIO 1.6
+BỘ NHẬN LỜI VÀ GIỌNG AI OFFLINE - VIDEOCHANNEL STUDIO 1.7
 
 Giữ nguyên thư mục speech_runtime cạnh VideoChannelStudio.exe.
 Cần cả piper/PiperVoice.exe, piper/_internal, models, voices và licenses.
 Không cần cài Python, ONNX Runtime hay tải mô hình khi sử dụng bản đóng gói.
 Thành phần offline dùng CPU và không gửi video hoặc âm thanh nguồn lên máy chủ.
-Tùy chọn Philippines trong app 1.6 gửi văn bản tới Google để dịch/tạo giọng
+Tùy chọn Philippines trong app 1.7 gửi văn bản tới Google để dịch/tạo giọng
 Filipino online; đây là nhánh riêng, không phải giọng trong bộ Piper offline.
 
 Quy trình sử dụng
@@ -52,3 +52,5 @@ Thiết lập để phát triển / dựng lại
 
 Xem THIRD_PARTY_NOTICES.txt và các văn bản trong licenses để biết nguồn,
 giấy phép, nguồn tương ứng GPL và ghi công dữ liệu/giọng đọc.
+
+TinyCLIP chạy CPU để gợi ý nhóm vật thể cục bộ. Giữ models/tinyclip-int8.onnx và giấy phép licenses/TINYCLIP_MIT.txt.

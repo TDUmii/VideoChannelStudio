@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from icons import icon, app_icon
+from review_ui import PlanDialog, ReviewDialog, goal_control
+from review_flow import GOALS, FILTERS
 
 
 STYLE = """
@@ -149,6 +151,7 @@ class MainWindow(QMainWindow):
         self.speech_status = {}
         self.drafts = []
         self._auto_edits = {}
+        self.product_defaults = {}
         self._auto_reviews = {}
         self._auto_current_id = None
         self._auto_loaded_token = None
@@ -275,6 +278,10 @@ class MainWindow(QMainWindow):
         toolbar.addWidget(button('Thêm video', self._add_files, False, 'addFilesButton'))
         toolbar.addWidget(button('Thêm thư mục', self._add_folder))
         toolbar.addWidget(button('Bỏ khỏi thư viện', self._remove_files))
+        self.product_settings_button = button('Sản phẩm', lambda: self._product_plan(False), name='productSettings')
+        self.product_settings_button.setIcon(icon('edit'))
+        self.product_settings_button.setToolTip('Nhập tên và ghi chú cho lượt dựng tiếp theo. Khi để trống, app đọc JSON riêng từng video.')
+        toolbar.addWidget(self.product_settings_button)
         toolbar.addStretch()
         self.library_count = label('Chưa có video', 'muted')
         toolbar.addWidget(self.library_count)
@@ -295,7 +302,9 @@ class MainWindow(QMainWindow):
         recognition.addWidget(self.library_asr_profile)
         recognition.addWidget(self.library_preprocess)
         recognition.addWidget(self.library_language)
-        recognition.addStretch()
+        self.library_goal = goal_control()
+        self.library_goal.setObjectName('libraryGoal')
+        recognition.addWidget(self.library_goal, 1)
         lo.addLayout(recognition)
         split = QSplitter(Qt.Horizontal)
         self.library_table = table(['Video', 'Thời lượng', 'Kích thước', 'FPS', 'Dung lượng'], 'libraryTable')
@@ -333,6 +342,8 @@ class MainWindow(QMainWindow):
         transport.addWidget(self.play_time)
         pv.addLayout(transport)
         self.preview_info = label('Không có video được chọn.', 'muted', True)
+        self.preview_info.setTextFormat(Qt.PlainText)
+        self.preview_info.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.preview_info.setTextInteractionFlags(Qt.TextSelectableByMouse)
         pv.addWidget(self.preview_info)
         pv.addWidget(button('Mở bằng trình phát trên máy', self._open_selected_video))
@@ -346,6 +357,9 @@ class MainWindow(QMainWindow):
         self.auto_prepare_button.setIcon(icon('video', '#ffffff'))
         self.auto_prepare_button.setToolTip('Tạo bố cục, giọng đọc và âm thanh riêng cho từng video; xem lại trước khi xuất.')
         actions.addWidget(self.auto_prepare_button)
+        self.pair_button = button('Dựng 2 kênh', lambda: self._product_plan(True), name='pairPrepare')
+        self.pair_button.setIcon(icon('compare'))
+        actions.addWidget(self.pair_button)
         self.rework_button = button('Chỉnh sửa video', self._rework_downloads, False, 'reworkButton')
         self.rework_button.setAccessibleName('Chỉnh sửa và xuất video đã tải về')
         actions.addWidget(self.rework_button)
@@ -389,7 +403,7 @@ class MainWindow(QMainWindow):
         production = QHBoxLayout()
         self.auto_search = QLineEdit()
         self.auto_search.setObjectName('autoSearch')
-        self.auto_search.setPlaceholderText('Tìm tên video hoặc lời đọc...')
+        self.auto_search.setPlaceholderText('Tìm video, sản phẩm, kênh hoặc lời…')
         self.auto_search.setClearButtonEnabled(True)
         self.auto_search.textChanged.connect(self._apply_auto_filters)
         production.addWidget(self.auto_search, 1)
@@ -397,6 +411,9 @@ class MainWindow(QMainWindow):
         self.auto_status_filter.setObjectName('autoStatusFilter')
         for text, value in [('Tất cả trạng thái', 'all'), ('Cần kiểm tra lời', 'review'), ('Sẵn sàng chưa xuất', 'ready'), ('Đang chờ / xử lý', 'active'), ('Lỗi / đã hủy', 'failed'), ('Đã xuất', 'exported'), ('Giữ tiếng nguồn', 'original')]:
             self.auto_status_filter.addItem(text, value)
+        for key, name in FILTERS.items():
+            self.auto_status_filter.addItem(name, key)
+        self.auto_status_filter.addItem('Đã duyệt, chưa xuất', 'approved')
         self.auto_status_filter.currentIndexChanged.connect(self._apply_auto_filters)
         production.addWidget(self.auto_status_filter)
         self.auto_settings_button = button('Nhận lời: Chính xác hơn', name='autoRecognitionSettings')
@@ -460,13 +477,14 @@ class MainWindow(QMainWindow):
         self.auto_summary = label('Chưa có bản dựng tự động. Tệp nguồn được giữ nguyên.', 'muted', True)
         lo.addWidget(self.auto_summary)
         split = QSplitter(Qt.Vertical)
-        self.auto_table = table(['Video', 'Trạng thái', 'Âm thanh', 'Nội dung', 'Ghi chú'], 'autoDraftTable')
-        self.auto_table.setColumnWidth(0, 230)
+        self.auto_table = table(['Video / Kênh', 'Trạng thái', 'Âm thanh', 'Nội dung', 'Cần chú ý'], 'autoDraftTable')
+        self.auto_table.setColumnWidth(0, 195)
         self.auto_table.setColumnWidth(1, 120)
         self.auto_table.setColumnWidth(2, 120)
-        self.auto_table.setColumnWidth(3, 105)
+        self.auto_table.setColumnWidth(3, 118)
         self.auto_table.currentCellChanged.connect(lambda *_: self._select_auto_draft())
         self.auto_table.itemSelectionChanged.connect(self._auto_action_state)
+        self.auto_table.itemDoubleClicked.connect(lambda *_: self._review_product())
         self.auto_table.setMinimumHeight(95)
         split.addWidget(self.auto_table)
         detail = QSplitter(Qt.Horizontal)
@@ -523,6 +541,11 @@ class MainWindow(QMainWindow):
         review_nav.addWidget(self.auto_next_button)
         sc.addLayout(review_nav)
         self.auto_warning = label('Kết quả nhận lời có thể sai. Xem hình, nghe âm thanh và kiểm tra nội dung trước khi xuất.', 'muted', True)
+        self.auto_warning.setTextFormat(Qt.PlainText)
+        self.auto_product_button = button('Kiểm tra sản phẩm và cảnh', self._review_product, name='autoReviewProduct')
+        self.auto_product_button.setIcon(icon('search'))
+        self.auto_product_button.setToolTip('Xem bảng ảnh, đối chiếu sản phẩm, sửa kịch bản, giữ một đoạn và kiểm tra lịch sử.')
+        sc.addWidget(self.auto_product_button)
         sc.addWidget(self.auto_warning)
         asr_row = QHBoxLayout()
         self.auto_asr_info = label('', 'muted', True)
@@ -554,9 +577,9 @@ class MainWindow(QMainWindow):
         self.auto_regenerate_button.setIcon(icon('retry'))
         sc.addWidget(self.auto_regenerate_button)
         self.auto_review = QCheckBox('Đã kiểm tra lời đọc và nội dung')
+        self.auto_review.setToolTip('Đã đối chiếu sản phẩm và phân loại với cảnh quay, lời đọc và quyền dùng âm thanh.')
         self.auto_review.setObjectName('autoReviewed')
         self.auto_review.toggled.connect(self._auto_review_changed)
-        sc.addWidget(self.auto_review)
         self.auto_edit_note = label('', 'muted', True)
         sc.addWidget(self.auto_edit_note)
         self.auto_script_scroll = QScrollArea()
@@ -564,7 +587,13 @@ class MainWindow(QMainWindow):
         self.auto_script_scroll.setWidgetResizable(True)
         self.auto_script_scroll.setFrameShape(QFrame.NoFrame)
         self.auto_script_scroll.setWidget(script_area)
-        detail.addWidget(self.auto_script_scroll)
+        review_pane = QWidget()
+        review_layout = QVBoxLayout(review_pane)
+        review_layout.setContentsMargins(0,0,0,0)
+        review_layout.setSpacing(4)
+        review_layout.addWidget(self.auto_script_scroll, 1)
+        review_layout.addWidget(self.auto_review)
+        detail.addWidget(review_pane)
         detail.setSizes([400, 420])
         detail.setStretchFactor(0, 1)
         detail.setStretchFactor(1, 1)
@@ -574,7 +603,7 @@ class MainWindow(QMainWindow):
         split.setStretchFactor(1, 2)
         lo.addWidget(split, 1)
         footer = QHBoxLayout()
-        footer.addWidget(label('Kênh nhận bản xuất'))
+        footer.addWidget(label('Kênh mặc định'))
         self.auto_channel = QComboBox()
         self.auto_channel.setObjectName('autoChannel')
         self.auto_channel.setMinimumWidth(120)
@@ -637,9 +666,10 @@ class MainWindow(QMainWindow):
     def _duration_control(self, prefix):
         control = QComboBox()
         control.setObjectName(prefix + 'DurationPolicy')
-        control.addItem('Đọc đủ lời, nối dài khung cuối nếu cần', 'extend')
-        control.addItem('Giữ nguyên độ dài video', 'keep')
-        control.setToolTip('Nối dài chỉ giữ thêm khung cuối để đọc đủ bản dịch, không lặp hoặc đảo cảnh. Chọn Giữ nguyên nếu không muốn thay thời lượng; lời quá dài sẽ được báo rõ.')
+        control.addItem('Giữ thời lượng, không lặp hình', 'keep')
+        control.addItem('Thêm thẻ chữ nếu lời dài', 'cards')
+        control.addItem('Nối khung cuối nếu cần (cũ)', 'extend')
+        control.setToolTip('Mặc định giữ thời lượng. Gợi ý của app có thể được rút gọn theo câu. Lời tự viết quá dài được giữ để sửa. Thẻ chữ có thể thêm tối đa 30 giây.')
         return control
 
     def _market_changed(self, source, target):
@@ -654,7 +684,7 @@ class MainWindow(QMainWindow):
             control.blockSignals(False)
         for control in (self.library_duration_policy, self.auto_duration_policy):
             control.blockSignals(True)
-            control.setCurrentIndex(control.findData('extend' if value == 'ph' else 'keep'))
+            control.setCurrentIndex(control.findData('keep'))
             control.blockSignals(False)
         self._asr_settings_changed()
 
@@ -665,17 +695,78 @@ class MainWindow(QMainWindow):
         self.auto_settings_button.setText(('PH: ' if self.auto_market.currentData() == 'ph' else 'VN: ') + self.auto_asr_profile.currentText())
         self.auto_settings_button.setToolTip(self.auto_language.currentText() + ' | ' + ('Tự cân âm / lọc nhiễu' if self.auto_preprocess.isChecked() else 'Không xử lý âm trước nhận lời') + '. Áp dụng cho lượt dựng mới hoặc Dựng lại theo thiết lập.')
         online = self.auto_market.currentData() == 'ph'
-        self.library_online_note.setText('Google nhận văn bản online; có thể nối dài khung cuối theo thiết lập. Video xử lý trên máy.' if online else 'Nhận lời và giọng Việt chạy offline trên máy.')
+        self.library_online_note.setText('Google nhận văn bản dịch và đọc. Hình, tiếng nguồn và nhận diện vật thể xử lý trên máy.' if online else 'Nhận lời và giọng Việt chạy offline trên máy.')
         self.auto_online_note.setText(self.library_online_note.text())
+
+    def _clear_product(self):
+        self.product_defaults = {}
+        self.product_settings_button.setText('Sản phẩm')
+
+    def _product_plan(self, pair):
+        ids = self._selected_library_ids()
+        if pair and not 1 <= len(ids) <= 50:
+            self._show_notice('warning', 'Chọn 1–50 video để tạo hai bản xem trước cho mỗi nguồn.')
+            return
+        dialog = PlanDialog(self, len(ids), pair)
+        if dialog.exec() != QDialog.Accepted:
+            return
+        values = dialog.fields.values()
+        if not pair:
+            self.product_defaults = values if values['product_name'] else {}
+            self.product_settings_button.setText('Sản phẩm ✓' if self.product_defaults else 'Sản phẩm')
+            self.library_goal.setCurrentIndex(dialog.goal.currentIndex())
+            self._show_notice('info', ('Áp dụng cho lượt tới · ' + values['product_name'][:64]) if self.product_defaults else 'Mỗi tệp dùng dữ liệu sản phẩm riêng nếu có.')
+            return
+        jobs = self.controller.prepare_pair(ids, [dialog.a.currentData(), dialog.b.currentData()], {**self._auto_run_options(), **values})
+        if jobs:
+            self._clear_product()
+            self._open_new_drafts(jobs)
+            self._show_notice('info', f'Đã xếp {len(jobs)} bản cho hai kênh. Duyệt riêng từng bản và bổ sung cảnh thực tế nếu thiếu.')
+
+    def _open_new_drafts(self, jobs):
+        self.nav.setCurrentRow(6)
+        self.auto_search.clear()
+        self.auto_status_filter.setCurrentIndex(0)
+        row = next((i for i,d in enumerate(self.drafts) if d.get('generating_job_id') == jobs[0]), -1)
+        if row >= 0:
+            self.auto_table.setCurrentCell(row, 0)
+            self.auto_table.selectRow(row)
+            self.auto_table.scrollToItem(self.auto_table.item(row,0))
+
+    def _review_product(self):
+        draft = self._auto_draft()
+        if not draft or not self._auto_ready(draft):
+            return
+        self.auto_player.pause()
+        dialog = ReviewDialog(self, draft)
+        if dialog.exec() != QDialog.Accepted or not dialog.request:
+            return
+        if self._auto_draft() != draft or self._auto_dirty(draft):
+            self._show_notice('warning', 'Bản đang mở đã thay đổi hoặc có lời chưa lưu. Dựng lại lời trước khi thay thiết lập.')
+            return
+        if dialog.request[0] == 'suggest':
+            self.auto_transcript.setPlainText(dialog.request[1])
+            self.auto_transcript.setFocus()
+            self.auto_script_scroll.ensureWidgetVisible(self.auto_transcript)
+        else:
+            _, changes, keep = dialog.request
+            jobs = self.controller.reprocess_auto([draft['id']], changes, reset_script=not keep)
+            if jobs:
+                self._open_new_drafts(jobs)
+                self._show_notice('info', 'Đã xếp dựng lại với thiết lập riêng. Hãy nghe lại và duyệt bản mới.')
 
     def _prepare_auto(self):
         ids = self._selected_library_ids()
         if not ids:
             self._show_notice('warning', 'Chọn một hoặc nhiều video trong Thư viện để tự động dựng.')
             return
-        jobs = self.controller.prepare_auto(ids, self._auto_run_options())
+        opts = {**self._auto_run_options(), **self.product_defaults}
+        if self.library_goal.currentData() != 'smart':
+            opts['channel_goal'] = self.library_goal.currentData()
+        jobs = self.controller.prepare_auto(ids, opts)
         if jobs:
-            self.nav.setCurrentRow(6)
+            self._clear_product()
+            self._open_new_drafts(jobs)
             self._show_notice('info', f'Đã xếp {len(jobs)} video tự động dựng. Theo dõi tiến độ trong Hàng đợi; bản hoàn tất xuất hiện tại đây.')
 
     @staticmethod
@@ -696,6 +787,8 @@ class MainWindow(QMainWindow):
         return draft.get('status') in ('ready', 'exported') and bool(draft.get('preview_path'))
 
     def _auto_exportable(self, draft):
+        if draft.get('target_channel_id') and draft.get('review', {}).get('goal') in ('guide', 'review') and draft.get('narration_mode') != 'ai':
+            return False
         return self._auto_ready(draft) and not self._auto_dirty(draft) and (not self._auto_needs_review(draft) or self._auto_reviewed(draft))
 
     @staticmethod
@@ -726,8 +819,11 @@ class MainWindow(QMainWindow):
             fits = (mode == 'all' or mode == 'review' and self._auto_ready(draft) and self._auto_needs_review(draft) and not self._auto_reviewed(draft)
                     or mode == 'ready' and status == 'ready' or mode == 'active' and status in ('queued', 'preparing', 'exporting')
                     or mode == 'failed' and status in ('failed', 'cancelled') or mode == 'exported' and status == 'exported'
-                    or mode == 'original' and draft.get('narration_mode') != 'ai')
-            haystack = ' '.join(str(draft.get(k) or '') for k in ('name', 'source', 'transcript')).casefold()
+                    or mode == 'original' and draft.get('narration_mode') != 'ai'
+                    or mode == 'approved' and status == 'ready' and self._auto_reviewed(draft)
+                    or mode in draft.get('review', {}).get('issues', []))
+            haystack = ' '.join(str(draft.get(k) or '') for k in ('name', 'source', 'transcript', 'channel_name', 'source_transcript')).casefold()
+            haystack += ' ' + draft.get('review', {}).get('product', {}).get('name', '').casefold()
             show = bool(fits and (not query or query in haystack))
             self.auto_table.setRowHidden(row, not show)
             if show:
@@ -819,12 +915,21 @@ class MainWindow(QMainWindow):
         self.auto_table.clearSelection()
         for row, draft in enumerate(self.drafts):
             mode = ('Google Filipino' if draft.get('market') == 'ph' else 'Giọng AI Việt') if draft.get('narration_mode') == 'ai' else 'Giữ tiếng nguồn'
-            values = [draft.get('name') or Path(draft.get('source', '')).name, {'ready': 'Sẵn sàng xem', 'exported': 'Đã xuất', 'exporting': 'Đang xuất', 'preparing': 'Đang dựng', 'queued': 'Đang chờ', 'failed': 'Lỗi', 'cancelled': 'Đã hủy'}.get(draft.get('status'), draft.get('status', '')),
-                      mode, 'Đã kiểm tra' if self._auto_reviewed(draft) else ('Cần kiểm tra' if self._auto_needs_review(draft) else 'Xem lại'), '; '.join(draft.get('warnings') or [])]
+            review = draft.get('review', {})
+            prefix = (draft.get('channel_name') + ' · ') if draft.get('channel_name') else ''
+            draft_name = draft.get('name') or Path(draft.get('source', '')).name
+            short_name = draft_name if len(draft_name) <= 22 else draft_name[:7] + '…' + Path(draft_name).stem[-5:]
+            values = [prefix + short_name, {'ready': 'Sẵn sàng xem', 'exported': 'Đã xuất', 'exporting': 'Đang xuất', 'preparing': 'Đang dựng', 'queued': 'Đang chờ', 'failed': 'Lỗi', 'cancelled': 'Đã hủy'}.get(draft.get('status'), draft.get('status', '')),
+                      mode, 'Đã kiểm tra' if self._auto_reviewed(draft) else ('Cần kiểm tra' if self._auto_needs_review(draft) else 'Xem lại'), review.get('summary') or ' · '.join(draft.get('warnings') or [])]
             for col, value in enumerate(values):
                 item = QTableWidgetItem(str(value))
                 item.setData(Qt.UserRole, draft['id'])
                 item.setToolTip(str(value))
+                if col == 0:
+                    item.setToolTip(prefix + draft_name)
+                if col == 4 and review.get('issues'):
+                    item.setForeground(QColor('#94461c'))
+                    item.setToolTip('\n'.join(draft.get('warnings', [])))
                 self.auto_table.setItem(row, col, item)
             if draft['id'] in selected:
                 self.auto_table.selectionModel().select(self.auto_table.model().index(row, 0), QItemSelectionModel.Select | QItemSelectionModel.Rows)
@@ -844,12 +949,15 @@ class MainWindow(QMainWindow):
         self.auto_transcript.setPlainText(self._auto_edits.get(draft['id'], draft.get('transcript') or '') if draft else '')
         self.auto_transcript.blockSignals(False)
         philippines = bool(draft and draft.get('market') == 'ph')
-        self.auto_script_title.setText('Bản dịch Filipino / Tagalog' if philippines else 'Lời đọc của video')
-        self.auto_source_toggle.setVisible(philippines)
+        review = (draft or {}).get('review', {})
+        self.auto_script_title.setText(('Lời Filipino' if review.get('intent') in ('guide','review','manual') else 'Bản dịch Filipino / Tagalog') if philippines else 'Lời đọc của video')
+        self.auto_product_button.setText('Kiểm tra sản phẩm và cảnh' + ('  ·  ' + GOALS.get(review.get('goal'), '') if review.get('goal') in ('guide','review') else ''))
+        self.auto_source_toggle.setVisible(philippines or bool(review))
+        self.auto_source_toggle.setText('Đối chiếu lời nguồn' if review else 'Xem bản chép nguồn để đối chiếu bản dịch')
         self.auto_source_transcript.setPlainText((draft or {}).get('source_transcript') or '')
-        self.auto_source_transcript.setVisible(philippines and self.auto_source_toggle.isChecked())
-        self.auto_transcript.setPlaceholderText('Bản dịch Filipino của video này. Sửa rồi tạo lại giọng Google; không tự dịch lại lời đã sửa.' if philippines else 'Bản nhận lời riêng của video. Sửa rồi tạo lại bản xem trước.')
-        self.auto_review.setText('Đã đối chiếu bản dịch, lời đọc và nội dung' if philippines else 'Đã kiểm tra lời đọc và nội dung')
+        self.auto_source_transcript.setVisible((philippines or bool(review)) and self.auto_source_toggle.isChecked())
+        self.auto_transcript.setPlaceholderText('Lời Filipino của video này. Sửa rồi tạo lại giọng Google; không tự dịch lại lời đã sửa.' if philippines else 'Bản nhận lời riêng của video. Sửa rồi tạo lại bản xem trước.')
+        self.auto_review.setText('Đã kiểm tra hình, lời, sản phẩm và âm thanh' if review else ('Đã đối chiếu bản dịch, lời đọc và nội dung' if philippines else 'Đã kiểm tra lời đọc và nội dung'))
         self.auto_review.blockSignals(True)
         self.auto_review.setChecked(bool(draft and self._auto_reviewed(draft)))
         self.auto_review.blockSignals(False)
@@ -900,7 +1008,7 @@ class MainWindow(QMainWindow):
         if draft:
             row = next(i for i, d in enumerate(self.drafts) if d['id'] == draft['id'])
             self.auto_table.item(row, 3).setText('Đã kiểm tra' if self._auto_reviewed(draft) else 'Cần kiểm tra')
-        if self.auto_status_filter.currentData() == 'review':
+        if self.auto_status_filter.currentData() in ('review','approved'):
             self._apply_auto_filters()
         else:
             self._auto_action_state()
@@ -913,15 +1021,20 @@ class MainWindow(QMainWindow):
         dirty = bool(draft and self._auto_dirty(draft))
         available = bool(draft and self._auto_ready(draft))
         text = self.auto_transcript.toPlainText().strip()
+        self.auto_product_button.setEnabled(available and not dirty)
         self.auto_transcript.setEnabled(available)
         self.auto_regenerate_button.setEnabled(available and 0 < len(text) <= 5000)
         self.auto_review.setEnabled(available and not dirty)
+        if available and draft.get('target_channel_id') and draft.get('review', {}).get('goal') in ('guide','review') and draft.get('narration_mode') != 'ai':
+            self.auto_review.setEnabled(False)
+            self.auto_warning.setText('Cần tạo giọng riêng để xuất hai kênh. Kiểm tra tên sản phẩm hoặc sửa lời rồi dựng lại.')
         self.auto_original_button.setEnabled(bool(draft and draft.get('source')))
         self.auto_result_button.setEnabled(available)
         self.auto_enlarge_button.setEnabled(available)
         self.auto_play_button.setEnabled(bool(self.auto_player.source().toLocalFile()))
         self.auto_edit_note.setText('Lời đọc đã sửa. Bấm Tạo lại bản xem trước, nghe và duyệt lại rồi mới xuất.' if dirty else 'Mỗi dấu kiểm chỉ áp dụng cho đúng bản xem trước hiện tại.')
-        selected = [d for d in self.drafts if d['id'] in self._auto_selected_ids()]
+        chosen_ids = set(self._auto_selected_ids())
+        selected = [d for d in self.drafts if d['id'] in chosen_ids]
         visible = set(self._auto_visible_ids())
         ready = [d for d in self.drafts if d['id'] in visible and d.get('status') == 'ready' and self._auto_ready(d)]
         self.auto_discard_button.setEnabled(bool(selected) and all(d.get('status') != 'exporting' for d in selected))
@@ -937,7 +1050,8 @@ class MainWindow(QMainWindow):
         channel = bool(self.auto_channel.currentData())
         self.auto_export_button.setEnabled(channel and bool(selected) and all(self._auto_exportable(d) for d in selected[:100]))
         self.auto_export_all_button.setEnabled(channel and bool(ready) and all(self._auto_exportable(d) for d in ready[:100]))
-        self.auto_export_note.setText(('Kiểm tra nội dung và đánh dấu từng bản có giọng AI trong lượt để xuất. Bản đang sửa lời cần dựng lại.' if any(not self._auto_exportable(d) for d in ready[:100]) else 'Bản xuất là đúng tệp bạn đã xem trước; mỗi video được lưu thành một tệp riêng.') + (f' Lượt này tối đa 100 bản, còn {len(ready) - 100} bản sẵn sàng cho lượt sau.' if len(ready) > 100 else ''))
+        planned = [d for d in ready + selected if d.get('target_channel_id')]
+        self.auto_export_note.setText(('Bản có tên kênh sẽ tự xuất đúng kênh đó. Các bản khác dùng kênh mặc định. Duyệt từng video trước khi xuất.' if planned else 'Kiểm tra nội dung và đánh dấu từng bản có giọng AI trong lượt để xuất. Bản đang sửa lời cần dựng lại.' if any(not self._auto_exportable(d) for d in ready[:100]) else 'Bản xuất là đúng tệp bạn đã xem trước; mỗi video được lưu thành một tệp riêng.') + (f' Lượt này tối đa 100 bản, còn {len(ready) - 100} bản sẵn sàng cho lượt sau.' if len(ready) > 100 else ''))
 
     def _auto_preview_source(self, original=False):
         draft = self._auto_draft()
@@ -1015,7 +1129,10 @@ class MainWindow(QMainWindow):
         if not drafts or not all(self._auto_exportable(d) for d in drafts):
             self._show_notice('warning', 'Dựng lại phần lời đã sửa và đánh dấu kiểm tra nội dung cho từng bản có giọng AI trước khi xuất.')
             return
-        jobs = self.controller.export_auto(ids, self.auto_channel.currentData(), {'reviewed_ids': [d['id'] for d in drafts if self._auto_reviewed(d)]})
+        options = {'reviewed_ids': [d['id'] for d in drafts if self._auto_reviewed(d)]}
+        if any(d.get('target_channel_id') for d in drafts):
+            options['planned_channels'] = True
+        jobs = self.controller.export_auto(ids, self.auto_channel.currentData(), options)
         if jobs:
             remaining = len(candidates) - len(jobs)
             self._show_notice('info', f'Đã xếp {len(jobs)} bản để xuất. Tệp xuất dùng đúng hình và tiếng của bản xem trước đã chọn.' + (f' Còn {remaining} bản chưa xếp; mỗi lượt tối đa 100.' if remaining else ''))
@@ -1381,7 +1498,10 @@ class MainWindow(QMainWindow):
             return
         path = record.get('path', '')
         self.preview_title.setText('Xem trước' if len(ids) == 1 else f'Đã chọn {len(ids)} video')
-        self.preview_info.setText(f"{record.get('name', Path(path).name)}\n{duration_text(record.get('duration'))}  |  {record.get('width', '-')} × {record.get('height', '-')}  |  {record.get('fps', '-')} fps\n{record.get('video_codec', '-')} / {record.get('audio_codec', '-')}  |  {size_text(record.get('size'))}")
+        display_name = record.get('name', Path(path).name)
+        if len(display_name) > 37:
+            display_name = display_name[:18] + '…' + display_name[-16:]
+        self.preview_info.setText(f"{display_name}\n{duration_text(record.get('duration'))}  |  {record.get('width', '-')} × {record.get('height', '-')}  |  {record.get('fps', '-')} fps\n{record.get('video_codec', '-')} / {record.get('audio_codec', '-')}  |  {size_text(record.get('size'))}")
         self.preview_info.setToolTip(path)
         if hasattr(self, 'player') and self.player.source().toLocalFile() != path:
             self.player.setSource(QUrl.fromLocalFile(path))

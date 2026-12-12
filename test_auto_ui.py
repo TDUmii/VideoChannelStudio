@@ -109,7 +109,7 @@ assert w.auto_market.currentData() == 'vn' and w.auto_language.currentData() == 
 assert w.auto_duration_policy.currentData() == w.library_duration_policy.currentData() == 'keep'
 w.auto_market.setCurrentIndex(w.auto_market.findData('ph'))
 assert w.library_market.currentData() == 'ph' and w.library_language.currentData() == 'auto'
-assert w.auto_duration_policy.currentData() == w.library_duration_policy.currentData() == 'extend'
+assert w.auto_duration_policy.currentData() == w.library_duration_policy.currentData() == 'keep'
 assert w.library_asr_profile.currentData() == w.auto_asr_profile.currentData() == 'accurate'
 assert w.library_preprocess.isChecked() and w.auto_preprocess.isChecked()
 w.library_asr_profile.setCurrentIndex(w.library_asr_profile.findData('fast'))
@@ -120,7 +120,7 @@ w.auto_preprocess.setChecked(False)
 assert not w.library_preprocess.isChecked()
 w.library_preprocess.setChecked(True)
 w.auto_prepare_button.click()
-assert c.calls[-1] == ('prepare', ['1', '2'], {'asr_profile': 'accurate', 'preprocess': True, 'language': 'auto', 'market': 'ph', 'duration_policy': 'extend'})
+assert c.calls[-1] == ('prepare', ['1', '2'], {'asr_profile': 'accurate', 'preprocess': True, 'language': 'auto', 'market': 'ph', 'duration_policy': 'keep'})
 assert w.nav.currentRow() == 6
 assert not w.auto_export_button.isEnabled()
 drafts = [
@@ -248,7 +248,7 @@ w.auto_transcript.setPlainText('Lời đang sửa, chưa dựng lại.')
 assert not w.auto_reprocess_button.isEnabled()
 w.auto_transcript.setPlainText(drafts[0]['transcript'])
 w.auto_reprocess_button.click()
-assert c.calls[-1] == ('reprocess', ['draft-1'], {'asr_profile': 'accurate', 'preprocess': True, 'language': 'auto', 'market': 'ph', 'duration_policy': 'extend'})
+assert c.calls[-1] == ('reprocess', ['draft-1'], {'asr_profile': 'accurate', 'preprocess': True, 'language': 'auto', 'market': 'ph', 'duration_policy': 'keep'})
 old = list(drafts)
 drafts.extend([
     {'id': 'draft-error', 'name': 'Lỗi nguồn kiểm thử', 'source': str(SOURCE), 'status': 'failed', 'transcript': '', 'warnings': ['Synthetic error']},
@@ -271,7 +271,7 @@ w.auto_retry_button.click()
 assert c.calls[-1] == ('retry', [f'error-{i}' for i in range(100)])
 assert '5 bản lỗi chưa xếp' in w.notice.text()
 w.auto_reprocess_button.click()
-assert c.calls[-1] == ('reprocess', [f'error-{i}' for i in range(100)], {'asr_profile': 'accurate', 'preprocess': True, 'language': 'auto', 'market': 'ph', 'duration_policy': 'extend'})
+assert c.calls[-1] == ('reprocess', [f'error-{i}' for i in range(100)], {'asr_profile': 'accurate', 'preprocess': True, 'language': 'auto', 'market': 'ph', 'duration_policy': 'keep'})
 assert '5 bản chưa xếp' in w.notice.text()
 many_ready = [{'id': f'ready-{i}', 'name': f'Bản sẵn sàng {i}', 'source': str(SOURCE), 'preview_path': str(PREVIEW), 'status': 'ready', 'warnings': [], 'transcript': '',
     'narration_mode': 'ai' if i >= 100 else 'original', 'content_review_required': i >= 100, 'revision': 1} for i in range(105)]

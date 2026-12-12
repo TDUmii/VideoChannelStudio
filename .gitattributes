@@ -9,3 +9,4 @@
 *.ico binary
 # Keep upstream license texts byte-for-byte, including their whitespace.
 speech_runtime/licenses/*.txt -whitespace
+speech_runtime/licenses/TINYCLIP_MIT.txt -text

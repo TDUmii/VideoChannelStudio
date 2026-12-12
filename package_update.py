@@ -17,8 +17,13 @@ new = root / 'release' / VERSION / 'VideoChannelStudio'
 assert (old / 'release_manifest.json').is_file() and (new / 'release_manifest.json').is_file()
 old_map = {r['path']: r for r in json.loads((old / 'release_manifest.json').read_text(encoding='utf-8'))['files']}
 new_map = {r['path']: r for r in json.loads((new / 'release_manifest.json').read_text(encoding='utf-8'))['files']}
-assert not old_map.keys() - new_map.keys(), 'A safe overlay cannot remove old files; use a full package.'
-changed = [r for name, r in new_map.items() if old_map.get(name, {}).get('sha256') != r['sha256']]
+# Windows resolves a DLL name case-insensitively. PyInstaller can change its
+# casing between builds when a different dependency supplies the same DLL.
+old_fold = {name.casefold(): row for name, row in old_map.items()}
+new_fold = {name.casefold(): row for name, row in new_map.items()}
+assert len(old_fold) == len(old_map) and len(new_fold) == len(new_map), 'Ambiguous Windows file names.'
+assert not old_fold.keys() - new_fold.keys(), 'A safe overlay cannot remove old files; use a full package.'
+changed = [r for name, r in new_map.items() if old_fold.get(name.casefold(), {}).get('sha256') != r['sha256']]
 assert changed and any(r['path'] == 'VideoChannelStudio.exe' for r in changed)
 for row in changed:
     assert hashlib.sha256((new / row['path']).read_bytes()).hexdigest() == row['sha256']

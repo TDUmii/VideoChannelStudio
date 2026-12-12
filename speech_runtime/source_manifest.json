@@ -3,6 +3,18 @@
   "asr": "FFmpeg whisper.cpp filter + OpenAI large-v3-turbo Q5_0 (accurate) / base multilingual (fast)",
   "resources": [
     {
+      "path": "models/tinyclip-int8.onnx",
+      "url": "https://huggingface.co/onnx-community/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M-ONNX/resolve/9463a9c508a344c837ffefe9d724f3827bf2dc79/onnx/model_quantized.onnx",
+      "sha256": "10921310ddef06557ec1598d1260470a0a4db53f70ffe0deb60b946dcad6d27a",
+      "bytes": 24281512
+    },
+    {
+      "path": "licenses/TINYCLIP_MIT.txt",
+      "url": "https://raw.githubusercontent.com/microsoft/Cream/main/LICENSE",
+      "sha256": "4ecaa5a5bc48d91c899216ba3ab8d9fccbb543e106b75f5792e455631d599ae5",
+      "bytes": 1147
+    },
+    {
       "path": "models/ggml-base.bin",
       "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
       "sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",

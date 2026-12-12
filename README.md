@@ -1,10 +1,12 @@
 # VideoChannel Studio
 
-Ứng dụng Windows tiếng Việt cho người quản lý nhiều kênh video. Bản 1.6.0 dùng Python/PySide6 và FFmpeg, có Google Filipino/Tagalog online cho thị trường Philippines cùng giọng Việt offline. Không yêu cầu đăng nhập hoặc kết nối Shopee.
+Ứng dụng Windows tiếng Việt cho người quản lý nhiều kênh video. Bản 1.7.0 dùng Python/PySide6 và FFmpeg, có Google Filipino/Tagalog online cho thị trường Philippines cùng giọng Việt offline. Không yêu cầu đăng nhập hoặc kết nối Shopee.
 
 [Tải bản Windows mới nhất](https://github.com/TDUmii/VideoChannelStudio/releases/latest) · [Mã nguồn](https://github.com/TDUmii/VideoChannelStudio) · [Lịch sử phát hành](https://github.com/TDUmii/VideoChannelStudio/releases)
 
 ## Cập nhật ứng dụng
+
+Đang dùng bản portable đầy đủ 1.6.0, hãy đóng app và giải nén thư mục VideoChannelStudio trong gói **Update-from-1.6.0.zip** chồng lên thư mục cùng tên. Giữ các tệp còn lại cạnh EXE. Máy mới dùng gói đầy đủ.
 
 Mở trang **Tải bản Windows mới nhất**, tải tệp `Windows-Portable.zip` rồi giải nén vào một thư mục mới. Đóng bản cũ và mở EXE trong thư mục vừa giải nén. Giữ toàn bộ `_internal` và `speech_runtime` đi kèm. Hồ sơ mặc định nằm trong `%LOCALAPPDATA%/VideoChannelStudio`, nên dùng bản mới với cùng profile sẽ giữ thư viện, kênh và lịch sử. Sao lưu `studio.db` trước khi nâng cấp hoặc hạ phiên bản. Ứng dụng hiện chưa tự tải hoặc tự cài bản cập nhật.
 
@@ -20,7 +22,18 @@ Repo chỉ chứa mã, icon, tài liệu và kiểm thử bằng dữ liệu t�
 
 ## Mở bản portable
 
-Giải nén toàn bộ `release/VideoChannelStudio-1.6.0-Windows-Portable.zip`, mở `VideoChannelStudio/VideoChannelStudio.exe`. Giữ cả `_internal` và `speech_runtime` cạnh EXE. Máy dùng bản portable không cần cài Python hoặc FFmpeg. Bản chạy tại máy phát triển nằm ở `release/1.6.0/VideoChannelStudio/VideoChannelStudio.exe`; các bản trước được giữ riêng. Hướng dẫn sử dụng chi tiết nằm trong `HUONG_DAN.html`.
+Giải nén toàn bộ `release/VideoChannelStudio-1.7.0-Windows-Portable.zip`, mở `VideoChannelStudio/VideoChannelStudio.exe`. Giữ cả `_internal` và `speech_runtime` cạnh EXE. Máy dùng bản portable không cần cài Python hoặc FFmpeg. Bản chạy tại máy phát triển nằm ở `release/1.7.0/VideoChannelStudio/VideoChannelStudio.exe`; các bản trước được giữ riêng. Hướng dẫn sử dụng chi tiết nằm trong `HUONG_DAN.html`.
+
+## Kiểm tra nội dung và dựng hai kênh
+
+1. Chọn video trong **Thư viện**. App tìm thông tin sản phẩm trong **tên-video.json** hoặc **tên-video.mp4.json** ngay cạnh tệp. Nếu thiếu, bấm **Sản phẩm** để nhập tên và thông tin đã kiểm chứng. Tên nhập tay áp dụng cho toàn bộ lượt kế tiếp, sau đó tự xóa. Để trống khi mỗi tệp có một sản phẩm khác.
+2. Bấm **Tự động dựng** cho tối đa 100 nguồn. **Tự chọn theo nội dung** dùng lời giới thiệu mới khi có sản phẩm và lời nguồn trống hoặc được nhận diện là lệch chủ đề. Muốn giữ bản dịch của lời nguồn, chọn **Giữ ý lời nguồn**. Hai lựa chọn còn lại soạn câu hỏi chọn mua hoặc kiểm tra thực tế. Gợi ý dùng mẫu câu theo nhóm sản phẩm, chỉ dùng thông tin đã xác nhận để chọn nội dung phù hợp. Không tự xác nhận thông số, hiệu quả hoặc trải nghiệm.
+3. Hoặc chọn **Dựng 2 kênh** cho 1–50 nguồn. Chỉ định kênh hướng dẫn và kênh kiểm tra thực tế. Với cùng nguồn và thiết lập nhận lời, tác vụ kế tiếp có thể dùng lại kết quả nhận lời. App tạo hai bản chờ duyệt và giữ riêng kênh đích của mỗi bản. Hai bản vẫn dùng chung cảnh nguồn cho đến khi bạn thay cảnh hoặc cắt đoạn. Nếu thiếu tên sản phẩm hoặc chưa có giọng mới, bổ sung thông tin và dựng lại trước khi xuất hai kênh.
+4. Vào **Dựng tự động → Kiểm tra sản phẩm và cảnh**. Đối chiếu bảng ảnh nguồn và bản dựng, tên mặt hàng, lời đang phát, thời điểm gần đứng hình và các video tương tự trong lịch sử cục bộ. Dùng **Kịch bản** để đổi sản phẩm hoặc kênh, chọn khoảng hình cần giữ, đọc gợi ý và dựng lại. Nếu cắt hình, lời vẫn dựa trên cả tệp. Sửa lời theo đoạn đã chọn. Dùng **Dựng phiên bản** khi cần ghép thêm cảnh quay. Không mô tả kết quả thử khi chưa có hình thực tế.
+5. Mặc định **Giữ thời lượng, không lặp hình**. Nếu gợi ý quá dài, app có thể bỏ nguyên câu cuối của gợi ý tự soạn. Bản bạn nhập và bản dịch được giữ để sửa, không âm thầm cắt câu. Chọn **Thêm thẻ chữ nếu lời dài** để nối tối đa 30 giây chữ theo nhịp đọc. Tùy chọn nối khung cuối cũ chỉ dành cho Filipino và phải chọn riêng. Phụ đề trong khung chữ dùng khoảng nghỉ ước tính, cần duyệt nhịp đọc.
+6. Lọc theo cảnh trùng, lời lệch, thiếu sản phẩm, cảnh cần xác minh hoặc bản đã duyệt. Kiểm tra nguồn âm thanh, hình ảnh, tên hàng, phân loại, lời đọc và thông số trên từng dòng. Khi xuất, bản đã chỉ định kênh dùng chính kênh đó. Các bản chưa gán dùng **Kênh mặc định**. MP4 được sao chép từ đúng bản đã xem.
+
+TinyCLIP chạy trên CPU với các nhóm hình ảnh cố định. Ảnh lấy mẫu không chứng minh đúng mã hàng hoặc phụ kiện nhỏ. So khớp lời dùng từ khóa Việt, Anh và Filipino. Lịch sử đối chiếu nguồn và bản dựng cục bộ, gồm video từng xuất còn lưu trong hồ sơ. Với bản cũ thiếu dữ liệu, mỗi lượt phân tích thêm tối đa 8 tệp trong khoảng 12 giây và nêu số lượng chưa kiểm tra. Nhãn tương tự, ít chuyển động và thiếu bằng chứng đều cần người dùng xem lại. Ứng dụng không đăng video, không đọc điểm tài khoản và không dự báo kết quả kiểm duyệt.
 
 ## Âm thanh cho Philippines
 
@@ -29,7 +42,7 @@ Mặc định của lượt dựng mới là **Philippines - Google Filipino**. 
 - **Ngôn ngữ nguồn** cho biết tiếng trong video: Tự nhận, Tiếng Việt, Filipino/Tagalog hoặc Tiếng Anh. Đây không phải ngôn ngữ đích. Lượt Philippines tạo bản dịch và lời đọc Filipino/Tagalog; chọn **Việt Nam - giọng Việt offline** để dùng quy trình tiếng Việt.
 - Trong **Dựng tự động**, chọn **Xem bản chép nguồn để đối chiếu bản dịch**. Nguồn được giữ riêng, ô **Bản dịch Filipino / Tagalog** sửa được. **Tạo lại bản xem trước** đọc bản Filipino đã sửa, không dịch lại nó từ đầu.
 - Mỗi bản Philippines phải được đối chiếu bản dịch, lời đọc và nội dung trước khi xuất, kể cả trường hợp đang giữ tiếng nguồn. Thay preview hoặc sửa bản dịch làm dấu kiểm cũ mất hiệu lực. Những bản tiếng Việt đã có giữ đúng thị trường của chúng.
-- **Đọc đủ lời, nối dài khung cuối nếu cần** là mặc định Philippines. App có thể giữ thêm khung cuối trong giới hạn để đọc đủ bản dịch, không lặp hoặc đảo cảnh. Chọn **Giữ nguyên độ dài video** nếu cần thời lượng nguồn; lời quá dài không ghép vừa tự nhiên sẽ được báo rõ. Xem thời lượng thực tế của preview trước khi xuất.
+- Lượt dựng mới giữ thời lượng mặc định. Có thể chọn thêm thẻ chữ khi lời dài. Nếu lời không vừa, kiểm tra cảnh báo và sửa lời trước khi xuất.
 - Trong **Chỉnh sửa video** thủ công, chọn Google Filipino, chép lời, sửa phần nguồn rồi bấm **Dịch nguồn sang Filipino**. Đọc/sửa bản dịch trước khi bấm **Tạo giọng AI**. Có thể nhập trực tiếp kịch bản Filipino đã kiểm tra. Văn bản từ giọng Việt cũ không tự được coi là kịch bản Filipino.
 
 Tên sản phẩm, giá, đơn vị tiền, con số, phủ định và tên riêng cần được kiểm tra. Dịch máy và phát âm Google không chứng minh nội dung đúng từng từ. Nguồn và bản dịch của từng video được lưu riêng trong profile; không có thao tác duyệt tất cả tự động.
@@ -43,7 +56,7 @@ Các thiết lập trong Thư viện và menu **Nhận lời** của trang tự 
 ## Tự động dựng và xuất hàng loạt
 
 1. Thêm video vào **Thư viện**, chọn một hoặc nhiều dòng bằng Ctrl/Shift hoặc Ctrl+A, rồi bấm **Tự động dựng** một lần.
-2. App xếp một tác vụ cho mỗi video: nhận lời riêng, chọn bố cục giữ đủ khung trên nền mờ, dịch/tạo giọng theo thị trường và thêm nền âm thanh nhẹ do app tạo trên máy. Từng nguồn giữ nguyên thứ tự cảnh, kích thước và FPS; thời lượng phụ thuộc lựa chọn giữ nguồn hoặc nối khung cuối để đọc đủ lời.
+2. App phân tích từng nguồn, chọn bố cục dọc, nền mờ hoặc khung chữ, dựng lời và thêm nền âm thanh nhẹ tạo tại máy. Bản có lời sản phẩm mới được đặt phụ đề theo từng đoạn ngắn.
 3. Mở **Dựng tự động** để chọn từng dòng, bấm **Phát** nghe và xem kết quả. **Xem nguồn** và **Xem bản dựng** cho phép đối chiếu. Bản dựng chỉ ở vùng xem trước, chưa trở thành bản xuất chính thức.
 4. Kiểm tra lời đọc. Nếu cần, sửa ô văn bản của đúng video rồi bấm **Tạo lại bản xem trước**. Mỗi nguồn có kịch bản riêng, không dùng lời của video đầu tiên cho cả nhóm. Dấu **Đã kiểm tra lời đọc và nội dung** chỉ có hiệu lực cho đúng phiên bản xem trước; sửa hoặc dựng lại sẽ yêu cầu kiểm tra lại.
 5. Chọn kênh, chọn nhiều dòng và bấm **Xuất bản đã chọn**, hoặc bấm **Xuất bản sẵn sàng đang hiện**. Các bản có giọng AI và mọi bản Philippines phải được kiểm tra trước. Bản đang sửa lời hoặc đang dựng chưa được xuất. Tệp xuất dùng đúng hình và tiếng của bản xem trước đã chọn.
@@ -134,11 +147,11 @@ Bộ offline gồm nhận lời FFmpeg whisper.cpp với Whisper large-v3-turbo 
 
 Bản EXE được kiểm thử bằng profile riêng và bộ công cụ đi kèm trước khi phát hành. Trường hợp đóng app lúc worker vừa hoàn tất được kiểm tra riêng để giữ đúng lịch sử và trạng thái. SHA-256 của các tệp phát hành nằm trong `SHA256SUMS.txt` của từng Release.
 
-Để dựng bộ giọng từ mã nguồn, cài thêm `requirements-speech-build.txt`, chạy `python runtime_download.py` rồi `speech_runtime/build_helper.ps1`. Script tải tài nguyên trực tiếp từ nguồn upstream và kiểm tra hash mô hình; cần Internet trong bước chuẩn bị này. Sau đó dùng `build.ps1`. FFmpeg cần có bộ lọc `whisper`, `libx264` và các bộ lọc dựng của ứng dụng. Bản 1.6.0 đã được kiểm thử với FFmpeg/FFprobe 9.0 full build. Có thể dùng lại thư mục `speech_runtime` từ bản portable cùng phiên bản để chạy mã nguồn.
+Để dựng bộ giọng từ mã nguồn, cài thêm `requirements-speech-build.txt`, chạy `python runtime_download.py` rồi `speech_runtime/build_helper.ps1`. Script tải tài nguyên trực tiếp từ nguồn upstream và kiểm tra hash mô hình; cần Internet trong bước chuẩn bị này. Sau đó dùng `build.ps1`. FFmpeg cần có bộ lọc `whisper`, `libx264` và các bộ lọc dựng của ứng dụng. Bản 1.7.0 đã được kiểm thử với FFmpeg/FFprobe 9.0 full build. Có thể dùng lại thư mục `speech_runtime` từ bản portable cùng phiên bản để chạy mã nguồn.
 
 Trước khi commit hoặc phát hành, chạy `python check_public.py` sau khi stage các tệp dự định đưa lên Git. Tạo source ZIP từ `git archive`, để chỉ đóng gói các tệp đã theo dõi; không nén cả thư mục làm việc. Giấy phép và nguồn của các thành phần đi kèm được liệt kê trong `THIRD_PARTY_NOTICES.txt` và `speech_runtime/THIRD_PARTY_NOTICES.txt`; các thành phần giữ giấy phép riêng, không áp dụng chung một giấy phép cho toàn bộ gói.
 
-## Giới hạn bản 1.6
+## Giới hạn bản 1.7
 
 Phân tích sâu, làm sạch và dựng giới hạn tối đa 30 phút. Làm sạch hỗ trợ một luồng hình và tối đa một luồng tiếng, không âm thầm bỏ track phụ. Đối chiếu ảnh/tiếng lấy mẫu trong tối đa 120 giây đầu, còn tùy chọn hash giải mã kiểm tra toàn bộ luồng. Chỉ số ảnh/tiếng cục bộ không thay thế quyết định của nền tảng. Không chứng minh có hay không có watermark vô hình.
 

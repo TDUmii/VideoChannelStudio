@@ -15,6 +15,7 @@ import numpy as np
 
 import engine
 import speech
+import review_flow
 
 
 def _script_warning(text, asr=None, market='vn'):
@@ -84,8 +85,9 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
     preprocess = options.get('preprocess', True)
     market = options.get('market', 'vn')
     language = options.get('language', 'auto' if market == 'ph' else 'vi')
-    duration_policy = options.get('duration_policy', 'extend' if market == 'ph' else 'keep')
-    if market not in ('ph', 'vn') or duration_policy not in ('extend', 'keep') or asr_profile not in ('accurate', 'fast') or not isinstance(preprocess, bool) or language not in ('vi', 'en', 'tl', 'auto'):
+    duration_policy = options.get('duration_policy', 'keep')
+    review_flow.validate_product_options(options)
+    if market not in ('ph', 'vn') or duration_policy not in ('extend', 'keep', 'cards') or asr_profile not in ('accurate', 'fast') or not isinstance(preprocess, bool) or language not in ('vi', 'en', 'tl', 'auto'):
         raise ValueError('Thiết lập nhận lời không hợp lệ.')
     gain = float(options.get('background_gain', .12))
     if not math.isfinite(gain) or not 0 <= gain <= .5:
@@ -99,8 +101,13 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
     source = engine._source(path)
     before = engine._sha(source, cancel)
     info = engine.probe(source, cancel)
-    duration = engine._duration(info)
-    if not .04 <= duration <= 1800:
+    original_duration = engine._duration(info)
+    start = engine._number(options.get('clip_start', 0), 'Giây đầu', 0, original_duration)
+    end = engine._number(options.get('clip_end') or original_duration, 'Giây cuối', 0, original_duration)
+    duration = end - start
+    if duration < .04:
+        raise ValueError('Đoạn cần giữ phải dài ít nhất 0,04 giây.')
+    if not .04 <= original_duration <= 1800:
         raise ValueError('Dựng tự động hỗ trợ video từ 0,04 giây đến 30 phút.')
     # Reject unsupported HDR before spending time on speech work.
     if engine._is_hdr(engine._video(info)):
@@ -116,12 +123,15 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
     source_transcript, translation_result = '', None
     source_language, target_language = language, 'tl' if market == 'ph' else 'vi'
     tts_provider = translation_provider = ''
-    extension = 0.
+    extension = cards = 0.
     render_duration = duration
     script_origin = 'none'
     voice_path, voice_result, narration_mode = '', None, 'original'
     try:
         engine._tell(progress, 2, 'Đang kiểm tra nguồn và chuẩn bị bản xem trước...')
+        review = review_flow.inspect_source(source, folder, before, options, cancel, progress)
+        if start or end < original_duration:
+            warnings.append('Hình đã cắt. Nhận diện vật thể và lời nguồn dựa trên toàn bộ tệp, hãy kiểm tra lại đoạn đã chọn.')
         if override is not None:
             transcript, script_origin = override.strip(), 'manual'
             source_transcript = source_override or (transcript if market == 'vn' else '')
@@ -131,8 +141,18 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
             source_transcript, script_origin = source_override.strip(), 'manual_source'
         elif use_ai and engine._audio(info):
             try:
-                asr = speech.transcribe_video(source, folder, {'language': language, 'profile': asr_profile, 'preprocess': preprocess},
-                    progress=lambda p, m: engine._tell(progress, 3 + p * .27, m), cancel=cancel)
+                cache = options.get('_asr_cache')
+                key = (before, language, asr_profile, preprocess)
+                cached = cache.get(key) if cache is not None else None
+                if cached and Path(cached.get('output', '')).is_file():
+                    asr = cached
+                    engine._tell(progress, 30, 'Dùng lại bản chép cùng nguồn và cùng thiết lập trong lượt dựng.')
+                else:
+                    asr = speech.transcribe_video(source, folder, {'language': language, 'profile': asr_profile, 'preprocess': preprocess},
+                        progress=lambda p, m: engine._tell(progress, 7 + p * .23, m), cancel=cancel)
+                    if cache is not None and asr.get('transcript'):
+                        cache.clear()
+                        cache[key] = asr
                 source_transcript, script_origin = asr.get('transcript', '').strip(), 'asr'
                 dropped = asr.get('metrics', {}).get('silent_segments_dropped', 0)
                 if dropped:
@@ -144,7 +164,17 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
         elif not engine._audio(info):
             warnings.append('Video không có tiếng nguồn. Chỉ thêm nền, không tự bịa lời đọc.')
 
-        if use_ai and (override is not None or source_override is not None or asr is not None):
+        planned = review_flow.plan_script(review, source_transcript, market,
+                                          manual=override is not None or source_override is not None or not use_ai)
+        if planned:
+            transcript = override = planned
+            script_origin = 'product_' + review['intent']
+            translation_provider = 'local_product_script'
+            warnings = [w for w in warnings if not w.startswith(('Video không có tiếng nguồn', 'Chưa nhận lời được'))]
+        needs_product = bool(options.get('channel_goal') in ('guide', 'review') and not review['product']['name'] and override is None)
+        if needs_product:
+            warnings.insert(0, 'Thiếu tên sản phẩm để soạn lời riêng. Mở Kiểm tra sản phẩm, nhập tên rồi dựng lại.')
+        if use_ai and not needs_product and (override is not None or source_override is not None or asr is not None):
             reason = _script_warning(transcript if override is not None else source_transcript, asr if script_origin == 'asr' else None, market)
             if reason:
                 warnings.append(reason)
@@ -165,6 +195,30 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
                         {'voice_id': 'google_tl' if market == 'ph' else (options.get('voice_id') or speech.VOICE_ID), 'speed': 1.0},
                         progress=lambda p, m: engine._tell(progress, 31 + p * .19, m), cancel=cancel)
                     voice_duration = voice_result['metrics']['audio']['duration_seconds']
+                    if planned and duration_policy == 'keep' and voice_duration > duration * 1.35:
+                        # Only remove complete trailing sentences from app-authored templates.
+                        # Never shorten the user's transcript or a translation automatically.
+                        parts = re.split(r'(?<=[.!?])\s+', planned)
+                        if len(parts) > 1:
+                            limit = max(1, int(len(planned) * duration * 1.18 / voice_duration))
+                            shorter = parts[0]
+                            for part in parts[1:]:
+                                if len(shorter) + 1 + len(part) > limit:
+                                    break
+                                shorter += ' ' + part
+                            if shorter != planned:
+                                voice_result = speech.synthesize_voice(shorter, folder,
+                                    {'voice_id': 'google_tl' if market == 'ph' else speech.VOICE_ID, 'speed': 1.0},
+                                    cancel=cancel)
+                                transcript = shorter
+                                voice_duration = voice_result['metrics']['audio']['duration_seconds']
+                                warnings.append('Đã rút gọn gợi ý bằng cách giữ các câu đầu trọn vẹn. Kiểm tra lời trước khi xuất.')
+                    if duration_policy == 'cards' and voice_duration > duration * 1.20:
+                        wanted = voice_duration / 1.12
+                        if wanted <= min(duration + 30, 1800):
+                            cards = wanted - duration
+                            render_duration = wanted
+                            warnings.append(f'Thêm {cards:.1f} giây thẻ chữ theo lời, không lặp hình cuối.')
                     if market == 'ph' and duration_policy == 'extend' and voice_duration > duration * 1.35:
                         wanted = voice_duration / 1.2
                         if wanted <= min(duration * 2, duration + 30, 1800):
@@ -183,7 +237,7 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
                     warnings.append('Chưa tạo được giọng phù hợp; giữ tiếng nguồn. ' + str(exc).splitlines()[0][:250])
 
         if market == 'ph':
-            warnings.append('Thị trường Philippines: kiểm tra bản dịch và giọng Filipino trước khi xuất; dịch/tạo giọng gửi văn bản tới Google, không gửi video hoặc âm thanh nguồn.')
+            warnings.append('Kiểm tra giọng Filipino và nội dung. Google chỉ nhận văn bản để dịch hoặc tạo giọng.')
             if narration_mode != 'ai':
                 warnings.append('Chưa tạo được giọng Filipino cho bản này; tiếng nguồn còn được giữ, không xem là bản Philippines đã hoàn tất.')
         engine._cancel(cancel)
@@ -195,7 +249,17 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
         background_info = _background(background, before, cancel)
         # Keep the bed below an uncertain/quiet original track.
         effective_gain = min(gain, .025) if narration_mode == 'original' and engine._audio(info) else gain
-        recipe = {'layout': 'blur_background', 'quality': 'high', 'resolution': 'keep', 'fps': 'keep',
+        layout = review['source_visual']['layout']
+        captions = ''
+        if voice_path and (planned or cards or (review['product']['name'] and script_origin == 'manual')):
+            layout = 'caption_frame'
+            captions = review_flow.make_captions(folder, transcript, voice_path, render_duration, duration,
+                                                 market, review['intent'], engine._video(info),
+                                                 top=(False if review['intent'] == 'review' else
+                                                      review['source_visual']['preferred_text_band'] == 'top'),
+                                                 category=review['source_check']['category'])
+            warnings.append('Thời điểm phụ đề được ước tính theo khoảng nghỉ của giọng mới. Xem lại nhịp đọc.')
+        recipe = {'layout': layout, 'subtitles_path': captions, 'reading_card_seconds': cards, 'quality': 'high', 'resolution': 'keep', 'fps': 'keep',
                   'speed': 1., 'volume': 1., 'fit': 'pad', 'mute': False,
                   'title': '', 'caption': '', 'strip_encoder_sei': True,
                   'voice_path': voice_path, 'voice_gain': 1., 'duck_original': True,
@@ -205,8 +269,8 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
                   'audio_mix': [{'path': str(background), 'gain': effective_gain, 'start': 0., 'loop': True,
                                  'fade_in': min(.5, duration / 4), 'fade_out': min(.8, duration / 3)}]}
         engine._tell(progress, 52, 'Đang dựng toàn bộ video để xem trước...')
-        rendered = engine.render_video([{'path': str(source), 'start': 0, 'end': None}], folder, recipe,
-            progress=lambda p, m: engine._tell(progress, 52 + p * .43, m), cancel=cancel)
+        rendered = engine.render_video([{'path': str(source), 'start': start, 'end': end}], folder, recipe,
+            progress=lambda p, m: engine._tell(progress, 52 + p * .37, m), cancel=cancel)
         if engine._sha(source, cancel) != before:
             raise RuntimeError('Nguồn thay đổi trong lúc dựng. Bản xem trước chưa được chấp nhận.')
         engine._cancel(cancel)
@@ -217,7 +281,13 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
         for report_name in ('report_json', 'report_html'):
             Path(rendered[report_name]).unlink(missing_ok=True)
         rendered['metrics']['output_probe']['format']['filename'] = str(preview)
-        draft = {'source': str(source), 'source_sha256': before, 'output_sha256': rendered['metrics']['output_sha256'],
+        review_flow.finish(review, preview, folder, {**options, '_source_text': source_transcript}, before,
+                           market, transcript, narration_mode, warnings, cancel, progress)
+        if engine._sha(source, cancel) != before:
+            raise RuntimeError('Nguồn thay đổi trong khi kiểm tra bản dựng.')
+        if engine._sha(preview, cancel) != rendered['metrics']['output_sha256']:
+            raise RuntimeError('Bản dựng thay đổi khi kiểm tra. Vui lòng tạo lại.')
+        draft = {'review': review, 'original_duration': original_duration, 'card_seconds': cards, 'source': str(source), 'source_sha256': before, 'output_sha256': rendered['metrics']['output_sha256'],
                  'preview_path': str(preview), 'duration': render_duration, 'transcript': transcript,
                  'market': market, 'source_transcript': source_transcript,
                  'source_language': source_language, 'target_language': target_language,
@@ -227,26 +297,27 @@ def prepare_preview(path, staging_dir, options=None, progress=None, cancel=None)
                  'source_duration': duration, 'output_duration': render_duration, 'extension_seconds': extension,
                  'duration_policy': duration_policy,
                  'script_origin': script_origin, 'narration_mode': narration_mode, 'voice_path': voice_path,
-                 'warnings': warnings, 'content_review_required': narration_mode == 'ai' or market == 'ph',
+                 'warnings': warnings, 'content_review_required': review['review_required'],
                  'recipe': recipe, 'background': background_info,
                  'asr_metrics': asr.get('metrics', {}) if asr else {},
                  'asr_profile': asr_profile, 'preprocess': preprocess, 'language': language,
                  'voice_metrics': voice_result.get('metrics', {}) if voice_result else {},
                  'status': 'preview_ready', 'approved': False}
         result = {'kind': 'auto_preview', 'source': str(source), 'output': str(preview), 'draft': draft,
-                  'summary': {'Kết quả': 'Bản xem trước, chưa xuất chính thức', 'Lời đọc': 'Giọng AI cần kiểm tra' if voice_path else 'Giữ tiếng nguồn',
-                              'Bố cục': 'Giữ đủ hình trên nền mờ', 'Nhạc nền': 'Hợp âm tổng hợp cục bộ, mức nhỏ',
+                  'summary': {**review_flow.report_summary(review), 'Kết quả': 'Bản xem trước, chưa xuất chính thức', 'Lời đọc': 'Giọng AI cần kiểm tra' if voice_path else 'Giữ tiếng nguồn',
+                              'Bố cục': rendered['summary']['Bố cục'], 'Thẻ lời (giây)': round(cards, 3), 'Nhạc nền': 'Hợp âm tổng hợp cục bộ, mức nhỏ',
                               'Thời lượng giây': round(render_duration, 3), 'Thời lượng nguồn giây': round(duration, 3),
                               'Nối khung cuối giây': round(extension, 3), 'Thị trường': market.upper(), 'Nguồn': 'Giữ nguyên SHA-256',
                               'Cần chú ý': '\n'.join(warnings) or 'Xem lại trước khi xuất'},
                   'metrics': {'source_unchanged': True, 'source_sha256': before,
                               'output_sha256': draft['output_sha256'], 'render': rendered['metrics'],
                               'background': background_info, 'narration_mode': narration_mode,
-                 'content_review_required': narration_mode == 'ai' or market == 'ph',
+                 'content_review_required': review['review_required'],
                               'elapsed_seconds': round(time.monotonic() - started, 3),
                               'limitations': ['ASR không chứng minh lời đúng. Người dùng cần kiểm tra nội dung bản xem trước.',
-                                              'Giữ thứ tự và thời lượng hình ảnh; không đồng bộ môi khi thay giọng.']},
-                  'artifacts': [str(preview), str(transcript_path), str(source_text_path), str(background)]}
+                                              'Giữ thứ tự cảnh nguồn. Phụ đề theo khoảng nghỉ chỉ là ước tính và không đồng bộ môi.']},
+                  'artifacts': [str(preview), str(transcript_path), str(source_text_path), str(background),
+                                review['source_visual']['contact_sheet'], review['output_visual']['contact_sheet']] + ([captions] if captions else [])}
         engine._tell(progress, 97, 'Đang lưu bản xem trước và thông tin kiểm tra...')
         result = engine._report(folder, result, 'Bản xem trước tự động - chưa xuất chính thức')
         engine._cancel(cancel)

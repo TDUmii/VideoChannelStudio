@@ -1,3 +1,2 @@
-# Only needed to rebuild the separate CPU voice helper.
+# Runtime inference and the separate CPU speech helper share ONNX Runtime.
 -r requirements.txt
-onnxruntime==1.31.1

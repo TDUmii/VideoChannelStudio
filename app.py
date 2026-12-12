@@ -91,6 +91,7 @@ class Controller(QObject):
         self._closing = False
         self._saving_shutdown_result = False
         self._draft_batch_depth = 0
+        self._asr_cache = {}  # Serial worker reuses only the most recent identical audio analysis.
         self._drafts_dirty = False
         self._apply_tool_paths()
         for draft in self.drafts.values():
@@ -177,7 +178,9 @@ class Controller(QObject):
                     'summary': {'Kết quả': 'Bản dịch Filipino cần kiểm tra trước khi tạo giọng', 'Xử lý': 'Google Translate online, chỉ văn bản'}}
         if kind == 'auto_preview':
             from autoedit import prepare_preview
-            return prepare_preview(spec['path'], spec['output_dir'], options=spec['options'], progress=progress, cancel=cancel)
+            options = {**spec['options'], '_review_db': str(self.store.directory / 'studio.db'),
+                       '_review_id': spec.get('draft_id', ''), '_asr_cache': self._asr_cache}
+            return prepare_preview(spec['path'], spec['output_dir'], options=options, progress=progress, cancel=cancel)
         if kind == 'auto_export':
             from draft_export import export_preview
             return export_preview(spec['draft'], spec['output_dir'], progress=progress, cancel=cancel)
@@ -239,7 +242,7 @@ class Controller(QObject):
                                   'asr_metrics', 'script_origin', 'voice_metrics', 'duration', 'voice_path', 'asr_profile', 'preprocess', 'language') if k in details})
                     draft.update({k: details[k] for k in ('market', 'source_transcript', 'source_language', 'target_language',
                                   'tts_provider', 'translation_provider', 'translation_metrics', 'translation_review_required') if k in details})
-                    draft.update({k: details[k] for k in ('source_duration', 'output_duration', 'extension_seconds', 'duration_policy') if k in details})
+                    draft.update({k: details[k] for k in ('source_duration', 'output_duration', 'extension_seconds', 'duration_policy', 'original_duration', 'card_seconds', 'review') if k in details})
                     draft.update(status='ready', preview_path=result['output'],
                                  preview_sha256=details.get('output_sha256') or details.get('preview_sha256') or result['metrics']['output_sha256'],
                                  report_html=result.get('report_html', ''), message='Bản xem trước đã sẵn sàng.')
@@ -738,10 +741,13 @@ class Controller(QObject):
 
     def _queue_auto_draft(self, draft, options):
         draft = dict(draft)
+        channel_id = options.get('target_channel_id', '')
+        channel = self.store.get('channels', channel_id) if channel_id else None
+        draft.update(target_channel_id=channel_id, channel_name=channel.get('name', '') if channel else '')
         draft.update(status='queued', revision=draft.get('revision', 0) + 1, options=dict(options), message='Đang chờ dựng xem trước.')
         self.drafts[draft['id']] = draft
         ident = self._queue_spec('auto_preview', 'Tự động dựng: ' + draft['name'],
-            {'path': draft['source'], 'output_dir': str(self.store.directory / 'auto_previews'), 'options': options},
+            {'path': draft['source'], 'output_dir': str(self.store.directory / 'auto_previews'), 'draft_id': draft['id'], 'options': options},
             source=draft['source'], draft_id=draft['id'], draft_revision=draft['revision'], workflow='auto_preview')
         draft['generating_job_id'] = ident
         self._save_draft(draft)
@@ -749,7 +755,8 @@ class Controller(QObject):
 
     def _auto_options(self, options=None, allow_script=False, default_market='ph'):
         options = dict(options or {})
-        allowed = {'use_ai', 'background_gain', 'asr_profile', 'preprocess', 'language', 'market', 'duration_policy'}
+        allowed = {'use_ai', 'background_gain', 'asr_profile', 'preprocess', 'language', 'market', 'duration_policy',
+                   'product_name', 'product_facts', 'channel_goal', 'target_channel_id', 'clip_start', 'clip_end'}
         if allow_script:
             allowed.add('transcript_override')
             allowed.add('source_transcript_override')
@@ -758,10 +765,20 @@ class Controller(QObject):
         market = options.get('market', default_market)
         canonical = {'use_ai': True, 'background_gain': .12, 'asr_profile': 'accurate', 'preprocess': True,
                      'market': market, 'language': 'auto' if market == 'ph' else 'vi',
-                     'duration_policy': 'extend' if market == 'ph' else 'keep', **options}
+                     'duration_policy': 'keep', **options}
+        from review_flow import validate_product_options
+        validate_product_options(canonical)
+        for key in ('clip_start', 'clip_end'):
+            if key in canonical:
+                canonical[key] = self._finite_number(canonical[key], 'Vị trí giữ cảnh', 0, 1800)
+        if canonical.get('clip_end') and canonical['clip_end'] - canonical.get('clip_start', 0) < .04:
+            raise ValueError('Đoạn cần giữ phải dài ít nhất 0,04 giây.')
+        target_id = canonical.get('target_channel_id', '')
+        if not isinstance(target_id, str) or (target_id and not self.store.get('channels', target_id)):
+            raise ValueError('Kênh đích không còn tồn tại. Hãy chọn lại kênh.')
         if not isinstance(canonical['use_ai'], bool) or not isinstance(canonical['preprocess'], bool):
             raise ValueError('Giọng AI và xử lý âm thanh phải là bật hoặc tắt.')
-        if market not in ('ph', 'vn') or canonical['duration_policy'] not in ('extend', 'keep') or canonical['asr_profile'] not in ('accurate', 'fast') or canonical['language'] not in ('vi', 'en', 'tl', 'auto'):
+        if market not in ('ph', 'vn') or canonical['duration_policy'] not in ('extend', 'keep', 'cards') or canonical['asr_profile'] not in ('accurate', 'fast') or canonical['language'] not in ('vi', 'en', 'tl', 'auto'):
             raise ValueError('Chọn chế độ nhận lời và ngôn ngữ hợp lệ.')
         canonical['background_gain'] = self._finite_number(canonical['background_gain'], 'Âm lượng nền tự động', 0, .5)
         for key in ('transcript_override', 'source_transcript_override'):
@@ -779,7 +796,7 @@ class Controller(QObject):
             corrected_source = old.pop('transcript_override', None)
             old.pop('source_transcript_override', None)
             old['language'] = 'auto' if new_market == 'ph' else 'vi'
-            old['duration_policy'] = 'extend' if new_market == 'ph' else 'keep'
+            old['duration_policy'] = 'keep'
             if old_market == 'vn' and new_market == 'ph' and corrected_source:
                 old['source_transcript_override'] = corrected_source
                 old['language'] = 'vi'
@@ -793,6 +810,34 @@ class Controller(QObject):
             raise ValueError('Chọn tối đa 100 bản hợp lệ cho mỗi thao tác.')
         return selected
 
+    def prepare_pair(self, ids, channel_ids, options=None):
+        """Build two different editorial drafts per source after an atomic preflight."""
+        try:
+            ids = list(dict.fromkeys(ids))
+            targets = list(channel_ids)
+            if len(targets) != 2 or len(set(targets)) != 2 or not all(targets):
+                raise ValueError('Chọn hai kênh khác nhau cho hướng dẫn và kiểm tra thực tế.')
+            if not 1 <= len(ids) <= 50 or any(x not in self.library for x in ids):
+                raise ValueError('Chọn 1–50 video để dựng tối đa 100 bản cho hai kênh.')
+            items = self._items(ids)
+            if not items or len(items) != len(ids):
+                return []
+            if not (options or {}).get('use_ai', True):
+                raise ValueError('Dựng hai kênh cần bật giọng AI cho hai kịch bản riêng.')
+            pairs = [self._auto_options({**(options or {}), 'channel_goal': goal, 'target_channel_id': ch})
+                     for goal, ch in zip(('guide', 'review'), targets)]
+            with self._batch_drafts():
+                return [self._new_draft(item, configured) for item in items for configured in pairs]
+        except (ValueError, TypeError, OSError) as exc:
+            self.notice.emit('error', str(exc))
+            return []
+
+    def _new_draft(self, item, options):
+        return self._queue_auto_draft({'id': uuid.uuid4().hex, 'source_id': item['id'],
+                    'source': item['path'], 'name': item['name'], 'created_at': now(),
+                    'transcript': '', 'market': options['market'], 'narration_mode': 'original', 'warnings': [],
+                    'content_review_required': options['market'] == 'ph'}, options)
+
     def prepare_auto(self, ids, options=None):
         try:
             ids = list(dict.fromkeys(ids))
@@ -803,11 +848,7 @@ class Controller(QObject):
                 return []
             options = self._auto_options(options)
             with self._batch_drafts():
-                return [self._queue_auto_draft({'id': uuid.uuid4().hex, 'source_id': item['id'],
-                            'source': item['path'], 'name': item['name'], 'created_at': now(),
-                            'transcript': '', 'market': options['market'], 'narration_mode': 'original', 'warnings': [],
-                            'content_review_required': options['market'] == 'ph'}, options)
-                        for item in items]
+                return [self._new_draft(item, options) for item in items]
         except (ValueError, TypeError, OSError) as exc:
             self.notice.emit('error', str(exc))
             return []
@@ -837,7 +878,7 @@ class Controller(QObject):
             self.notice.emit('error', str(exc))
             return None
 
-    def reprocess_auto(self, draft_ids, options=None):
+    def reprocess_auto(self, draft_ids, options=None, *, reset_script=False):
         try:
             ids = self._draft_selection(draft_ids)
             changes = dict(options or {})
@@ -849,7 +890,11 @@ class Controller(QObject):
                     raise ValueError('Một nguồn đã di chuyển. Thêm lại video trước khi dựng lại.')
                 if any(j.get('draft_id') == ident and j['kind'] == 'auto_export' and j['status'] in ('queued', 'running') for j in self.jobs.values()):
                     raise ValueError('Một bản đang xuất. Chờ xuất xong trước khi dựng lại.')
-                plans.append((dict(draft), self._existing_auto_options(draft, changes)))
+                configured = self._existing_auto_options(draft, changes)
+                if reset_script:
+                    configured.pop('transcript_override', None)
+                    configured.pop('source_transcript_override', None)
+                plans.append((dict(draft), configured))
             queued = []
             with self._batch_drafts():
                 for draft, configured in plans:
@@ -901,8 +946,9 @@ class Controller(QObject):
             ids = list(dict.fromkeys(draft_ids))
             if not 1 <= len(ids) <= 100:
                 raise ValueError('Chọn từ 1 đến 100 bản xem trước để xuất.')
-            channel = self.store.get('channels', channel_id)
-            if not channel:
+            planned_channels = bool((options or {}).get('planned_channels'))
+            channel = self.store.get('channels', channel_id) if channel_id else None
+            if not planned_channels and not channel:
                 raise ValueError('Chọn kênh nhận bản xuất hợp lệ.')
             reviewed = set((options or {}).get('reviewed_ids', []))
             plans = []
@@ -918,7 +964,15 @@ class Controller(QObject):
                     raise ValueError('Nguồn hoặc bản xem trước đã di chuyển. Hãy dựng lại.')
                 if not draft.get('source_sha256') or not draft.get('preview_sha256'):
                     raise ValueError('Bản xem trước thiếu kiểm chứng. Hãy dựng lại.')
-                plans.append({**draft, 'content_review_confirmed': ident in reviewed})
+                if draft.get('target_channel_id') and draft.get('review', {}).get('goal') in ('guide', 'review') and draft.get('narration_mode') != 'ai':
+                    raise ValueError('Kênh đã lên kịch bản nhưng còn tiếng nguồn. Bổ sung sản phẩm hoặc sửa lời và tạo giọng riêng trước khi xuất.')
+                dest = draft.get('target_channel_id') or channel_id
+                if not dest or not self.store.get('channels', dest):
+                    raise ValueError('Kênh đích không còn tồn tại. Chọn lại kênh và dựng lại.')
+                if not planned_channels and dest != channel_id:
+                    raise ValueError('Bản này đã chọn kênh khác. Dùng Xuất theo kênh đã chọn khi dựng.')
+                plans.append({**draft, 'content_review_confirmed': ident in reviewed,
+                              'export_channel_id': dest, 'export_channel_name': self.store.get('channels', dest)['name']})
             output = self._safe_output_dir()
             if not output:
                 return []
@@ -927,7 +981,7 @@ class Controller(QObject):
                 for draft in plans:
                     ident = self._queue_spec('auto_export', 'Xuất tự động: ' + draft['name'],
                         {'draft': draft, 'output_dir': output}, source=draft['source'],
-                        draft_id=draft['id'], draft_revision=draft['revision'], channel_id=channel_id,
+                        draft_id=draft['id'], draft_revision=draft['revision'], channel_id=draft['export_channel_id'],
                         auto_compare=bool((options or {}).get('auto_compare', False)), workflow='auto_export')
                     current = self.drafts[draft['id']]
                     current.update(status='exporting', export_job_id=ident)
@@ -1147,9 +1201,15 @@ def main():
     parser.add_argument('--data-dir')
     parser.add_argument('--diagnose', metavar='JSON_PATH')
     parser.add_argument('--self-test', metavar='JSON_PATH')
+    parser.add_argument('--review-test', metavar='JSON_PATH')
     parser.add_argument('videos', nargs='*')
     args = parser.parse_args()
-    if args.data_dir:
+    if args.review_test:
+        import tempfile
+        parent = Path(args.review_test).resolve().parent
+        parent.mkdir(parents=True, exist_ok=True)
+        os.environ['VCS_DATA_DIR'] = tempfile.mkdtemp(prefix='review_profile_', dir=parent)
+    elif args.data_dir:
         os.environ['VCS_DATA_DIR'] = args.data_dir
     store = Store()
     logging.basicConfig(filename=str(store.directory / 'studio.log'), level=logging.INFO,
@@ -1177,7 +1237,10 @@ def main():
     window = MainWindow(controller)
     window.show()
     app.aboutToQuit.connect(controller.shutdown)
-    if args.self_test:
+    if args.review_test:
+        from review_smoke import ReviewCheck
+        window.acceptance_check = ReviewCheck(app, window, controller, args.review_test, args.videos)
+    elif args.self_test:
         from smoke import AcceptanceCheck
         window.acceptance_check = AcceptanceCheck(app, window, controller, args.self_test, args.videos)
     elif args.videos:

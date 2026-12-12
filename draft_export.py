@@ -1,6 +1,7 @@
 """Commit the exact reviewed preview, without reencoding or modifying sources."""
 from pathlib import Path
 import hashlib
+import re
 
 from engine import _cancel, _report, _sha, _source, _tell, _workspace
 
@@ -11,8 +12,13 @@ def export_preview(draft, output_dir, progress=None, cancel=None):
     expected = draft['preview_sha256']
     if not expected or _sha(source, cancel) != draft['source_sha256']:
         raise ValueError('Nguồn đã thay đổi sau khi dựng xem trước. Hãy dựng lại rồi kiểm tra nội dung.')
-    folder = _workspace(output_dir, 'auto_export', source.stem)
-    partial, output = folder / 'video.partial.mp4', folder / 'video_export.mp4'
+    channel = draft.get('export_channel_name') or 'video'
+    goal = draft.get('review', {}).get('goal', '')
+    label = {'guide': 'chon-mua', 'review': 'kiem-tra'}.get(goal, 'video')
+    stem = re.sub(r'[^\w-]+', '-', channel, flags=re.UNICODE).strip('-')[:24] or 'video'
+    folder = _workspace(output_dir, 'auto_export', stem + '_' + source.stem[:20])
+    filename = f'{stem}_{label}_{expected[:8]}.mp4'
+    partial, output = folder / 'video.partial.mp4', folder / filename
     committed = False
     try:
         digest = hashlib.sha256()
@@ -30,10 +36,11 @@ def export_preview(draft, output_dir, progress=None, cancel=None):
         if _sha(source, cancel) != draft['source_sha256']:
             raise ValueError('Nguồn thay đổi trong lúc xuất. Bản xuất chưa được lưu.')
         result = {'kind': 'auto_export', 'source': str(source), 'output': str(output),
-                  'summary': {'Kết quả': 'Đã lưu đúng hình và tiếng của bản xem trước',
+                  'summary': {'Kênh': channel, 'Kết quả': 'Đã lưu đúng hình và tiếng của bản xem trước',
                               'Bản nguồn': 'Giữ nguyên', 'Mã hóa lại khi xuất': False,
                               'Âm thanh': 'Giọng AI đã kiểm tra' if draft.get('narration_mode') == 'ai' else 'Giữ tiếng nguồn'},
                   'metrics': {'draft_id': draft['id'], 'revision': draft['revision'],
+                              'review': draft.get('review', {}), 'channel_id': draft.get('export_channel_id', ''),
                               'source_sha256': draft['source_sha256'], 'preview_sha256': expected,
                               'output_sha256': expected, 'exact_preview_copy': True,
                               'narration_mode': draft.get('narration_mode'),
